@@ -7,7 +7,7 @@ from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 
-from agents import (
+from app.agents import (
     run_analytics_optimizer_agent,
     run_content_agent,
     run_customer_agent,
@@ -15,15 +15,15 @@ from agents import (
     run_research_agent,
     run_strategy_agent,
 )
-from database import save_workflow_run
-from models.schemas import BusinessGoalInput
-from orchestration.state import MarketingWorkflowState
-from orchestration.supervisor import (
+from app.database import save_workflow_run
+from app.models.schemas import BusinessGoalInput
+from app.orchestration.state import MarketingWorkflowState
+from app.orchestration.supervisor import (
     create_initial_state,
     execute_node_safely,
     route_after_human_approval,
 )
-from services import build_final_marketing_report, validate_content_with_brand_guard
+from app.services import build_final_marketing_report, validate_content_with_brand_guard
 
 
 def _market_research_node(state: MarketingWorkflowState) -> dict[str, Any]:

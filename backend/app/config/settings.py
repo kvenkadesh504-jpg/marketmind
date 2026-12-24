@@ -10,7 +10,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
+BACKEND_ROOT = BASE_DIR.parent
+load_dotenv(BACKEND_ROOT / ".env")
 
 SIX_AGENT_ORDER: tuple[str, ...] = (
     "market_research_agent",

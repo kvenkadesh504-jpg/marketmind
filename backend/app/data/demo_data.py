@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from models.schemas import BusinessGoalInput, CompetitorProfile, PersonaProfile
+from app.models.schemas import BusinessGoalInput, CompetitorProfile, PersonaProfile
 
 CODEUP_DEFAULT_INPUT = BusinessGoalInput(
     business_name="CodeUp Academy",

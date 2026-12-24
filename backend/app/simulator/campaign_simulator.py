@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from models.schemas import SimulatedChannelRow
+from app.models.schemas import SimulatedChannelRow
 
 
 def simulate_campaign_performance(

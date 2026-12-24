@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from models.schemas import FinalMarketingReport, KpiSummaryItem
+from app.models.schemas import FinalMarketingReport, KpiSummaryItem
 
 
 def build_final_marketing_report(state: dict[str, Any]) -> dict[str, Any]:

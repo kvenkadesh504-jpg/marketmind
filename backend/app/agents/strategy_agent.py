@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from models.schemas import ChannelSplitItem, StrategyOutput
+from app.models.schemas import ChannelSplitItem, StrategyOutput
 
 
 def run_strategy_agent(state: dict[str, Any]) -> dict[str, Any]:

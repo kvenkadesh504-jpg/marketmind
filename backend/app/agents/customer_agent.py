@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from data.demo_data import CODEUP_PERSONAS
-from models.schemas import CustomerOutput
+from app.data.demo_data import CODEUP_PERSONAS
+from app.models.schemas import CustomerOutput
 
 
 def run_customer_agent(state: dict[str, Any]) -> dict[str, Any]:

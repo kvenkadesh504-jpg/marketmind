@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from data.demo_data import CODEUP_COMPETITOR_BASELINES
-from models.schemas import ResearchOutput
+from app.data.demo_data import CODEUP_COMPETITOR_BASELINES
+from app.models.schemas import ResearchOutput
 
 
 def run_research_agent(state: dict[str, Any]) -> dict[str, Any]:

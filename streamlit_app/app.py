@@ -1,11 +1,22 @@
-"""MarketMind AI — Enterprise AI Marketing Command Center (Day 1 Step 4)."""
+"""MarketMind AI — Enterprise AI Marketing Command Center (Streamlit UI Adapter)."""
 
 from __future__ import annotations
 
-import streamlit as st
+import sys
+from pathlib import Path
 
-from config import get_settings
-from dashboard import (
+BACKEND_DIR = Path(__file__).resolve().parent.parent / "backend"
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+import streamlit as st  # noqa: E402
+
+from app.config import get_settings  # noqa: E402
+from app.data import CODEUP_DEFAULT_INPUT  # noqa: E402
+from app.database import get_workflow_run, init_db, list_workflow_runs  # noqa: E402
+from app.models import BusinessGoalInput  # noqa: E402
+from app.orchestration import run_marketing_workflow  # noqa: E402
+from dashboard import (  # noqa: E402
     render_agent_outputs,
     render_budget_and_performance_charts,
     render_data_separation_banner,
@@ -16,10 +27,6 @@ from dashboard import (
     render_run_history,
     render_six_agent_cards,
 )
-from data import CODEUP_DEFAULT_INPUT
-from database import get_workflow_run, init_db, list_workflow_runs
-from models import BusinessGoalInput
-from orchestration import run_marketing_workflow
 
 st.set_page_config(
     page_title="MarketMind AI — Enterprise AI Marketing Command Center",

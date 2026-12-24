@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from models.schemas import AnalyticsOutput, KpiSummaryItem
+from app.models.schemas import AnalyticsOutput, KpiSummaryItem
 
 
 MINIMUM_AB_CONVERSIONS_PER_VARIANT = 30

@@ -1,22 +1,26 @@
-"""Day 1 QA unit, LangGraph workflow, SQLite persistence, and Streamlit AppTest suite."""
+"""Day 2 Phase 1 QA suite covering canonical backend/app/ and Streamlit adapter."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
-from agents.analytics_optimizer_agent import (
+from app.agents.analytics_optimizer_agent import (
     evaluate_ab_test_result,
     run_analytics_optimizer_agent,
     separate_forecast_and_actual_rows,
 )
-from agents.content_agent import run_content_agent
-from data import CODEUP_BENCHMARK_ADS, CODEUP_DEFAULT_INPUT
-from database import get_workflow_run, init_db, list_agent_outputs, list_workflow_runs
-from models import BusinessGoalInput
-from orchestration import run_marketing_workflow
-from services import validate_content_with_brand_guard
+from app.agents.content_agent import run_content_agent
+from app.data import CODEUP_BENCHMARK_ADS, CODEUP_DEFAULT_INPUT
+from app.database import get_workflow_run, init_db, list_agent_outputs, list_workflow_runs
+from app.models import BusinessGoalInput
+from app.orchestration import run_marketing_workflow
+from app.services import validate_content_with_brand_guard
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+STREAMLIT_APP_PATH = PROJECT_ROOT / "streamlit_app" / "app.py"
 
 FORBIDDEN_CUSTOMER_UI_TERMS = (
     "DEMO DATA",
@@ -24,6 +28,29 @@ FORBIDDEN_CUSTOMER_UI_TERMS = (
     "DEMO CAMPAIGN",
     "SIMULATED REGISTRATIONS",
 )
+
+
+def test_all_six_agents_importable() -> None:
+    from app.agents import (
+        run_analytics_optimizer_agent,
+        run_content_agent,
+        run_customer_agent,
+        run_execution_agent,
+        run_research_agent,
+        run_strategy_agent,
+    )
+
+    assert all(
+        callable(fn)
+        for fn in (
+            run_research_agent,
+            run_customer_agent,
+            run_strategy_agent,
+            run_content_agent,
+            run_execution_agent,
+            run_analytics_optimizer_agent,
+        )
+    )
 
 
 def test_full_langgraph_workflow_approved(tmp_path: Path) -> None:
@@ -38,7 +65,6 @@ def test_full_langgraph_workflow_approved(tmp_path: Path) -> None:
     assert final_state["workflow_status"] == "COMPLETED"
     assert final_state["errors"] == []
 
-    # Verify all 6 agents produced production-labeled outputs while preserving internal provenance
     assert final_state["research_output"]["data_label"] == "Sample Business Profile"
     assert final_state["customer_output"]["data_label"] == "Sample Business Profile"
     assert len(final_state["personas"]) == 3
@@ -49,7 +75,6 @@ def test_full_langgraph_workflow_approved(tmp_path: Path) -> None:
     assert final_state["final_report"]["data_label"] == "Campaign Intelligence Report"
     assert "modeled estimates" in final_state["final_report"]["disclaimer"]
 
-    # Internal data_status provenance remains strictly SIMULATED
     assert all(
         row["data_status"] == "SIMULATED"
         for row in final_state["execution_output"]["simulated_rows"]
@@ -59,13 +84,11 @@ def test_full_langgraph_workflow_approved(tmp_path: Path) -> None:
         for kpi in final_state["analytics_output"]["kpis"]
     )
 
-    # Verify ROAS stays unset when revenue data does not exist
     kpis = {k["kpi_name"]: k for k in final_state["analytics_output"]["kpis"]}
     assert kpis["ROAS"]["numeric_value"] is None
     assert "Not set" in kpis["ROAS"]["value_display"]
     assert "winner NOT declared" in final_state["analytics_output"]["ab_test_assessment"]
 
-    # Verify SQLite persistence
     saved = get_workflow_run(run_id, db_path=db_file)
     assert saved is not None
     assert saved["business_name"] == "CodeUp Academy"
@@ -77,23 +100,27 @@ def test_full_langgraph_workflow_approved(tmp_path: Path) -> None:
     assert [row["agent_order"] for row in agent_rows] == [1, 2, 3, 4, 5, 6]
 
 
-def test_human_approval_checkpoint_pauses_execution(tmp_path: Path) -> None:
-    db_file = tmp_path / "test_checkpoint.db"
-    pending_input = BusinessGoalInput(
-        **{**CODEUP_DEFAULT_INPUT.model_dump(), "human_approval_decision": "PENDING"}
+@pytest.mark.parametrize("decision", ["PENDING", "REJECTED", "REVISION_REQUESTED"])
+def test_human_approval_checkpoint_blocks_execution(
+    tmp_path: Path,
+    decision: str,
+) -> None:
+    db_file = tmp_path / f"test_checkpoint_{decision}.db"
+    blocked_input = BusinessGoalInput(
+        **{**CODEUP_DEFAULT_INPUT.model_dump(), "human_approval_decision": decision}
     )
 
     run_id, final_state = run_marketing_workflow(
-        pending_input,
+        blocked_input,
         persist=True,
         db_path=db_file,
     )
 
     assert final_state["workflow_status"] == "AWAITING_HUMAN_APPROVAL"
-    assert final_state["campaign_status"] == "PAUSED_PENDING"
+    assert final_state["campaign_status"] == f"PAUSED_{decision}"
     assert final_state["execution_output"] == {}
     assert final_state["analytics_output"] == {}
-    assert final_state["final_report"]["approval_status"] == "PENDING"
+    assert final_state["final_report"]["approval_status"] == decision
     assert len(list_workflow_runs(db_path=db_file)) == 1
     assert get_workflow_run(run_id, db_path=db_file) is not None
 
@@ -197,9 +224,7 @@ def test_forecast_and_actual_data_separation() -> None:
     assert analytics["forecast_rows_count"] == 1
     assert analytics["actual_rows_count"] == 1
     kpis = {k["kpi_name"]: k for k in analytics["kpis"]}
-    # Forecast KPIs must reflect ONLY the SIMULATED row (14 registrations, NOT 14 + 25 = 39)
     assert kpis["Registrations"]["numeric_value"] == 14.0
-    # ROAS must remain unset because forecast row has attributed_revenue=None (REAL row revenue not leaked!)
     assert kpis["ROAS"]["numeric_value"] is None
     assert "Not set" in kpis["ROAS"]["value_display"]
 
@@ -218,26 +243,26 @@ def test_benchmark_ads_and_consent_rules(tmp_path: Path) -> None:
     assert "one registration per unique email" in rules["deduplication_rule"].lower()
 
 
-def test_streamlit_command_center_renders_runs_and_charts(tmp_path: Path, monkeypatch) -> None:
+def test_streamlit_command_center_imports_shared_backend_and_runs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     temp_db = tmp_path / "apptest.db"
     monkeypatch.setenv("DATABASE_PATH", str(temp_db))
 
-    from config.settings import get_settings
+    from app.config.settings import get_settings
 
     get_settings.cache_clear()
     init_db(temp_db)
 
-    app_path = Path(__file__).resolve().parent.parent / "app.py"
-    at = AppTest.from_file(str(app_path), default_timeout=30).run()
+    at = AppTest.from_file(str(STREAMLIT_APP_PATH), default_timeout=30).run()
     assert not at.exception
     assert len(at.card) >= 6
 
-    # Submit the business goal form with CodeUp Academy defaults (APPROVED)
     at.form_submit_button[0].click().run()
     assert not at.exception
     assert at.success
 
-    # Verify KPI metrics & Plotly charts
     metric_labels = {m.label for m in at.metric}
     assert {
         "Projected Registrations",
@@ -248,7 +273,6 @@ def test_streamlit_command_center_renders_runs_and_charts(tmp_path: Path, monkey
     }.issubset(metric_labels)
     assert len(at.get("plotly_chart")) == 2
 
-    # Verify production-style labels appear and raw internal labels never appear in UI text
     ui_text_blob = "\n".join(
         [m.value for m in at.markdown]
         + [c.value for c in at.caption]
@@ -264,12 +288,10 @@ def test_streamlit_command_center_renders_runs_and_charts(tmp_path: Path, monkey
     for forbidden in FORBIDDEN_CUSTOMER_UI_TERMS:
         assert forbidden not in ui_text_blob.upper(), f"Found forbidden UI term: {forbidden}"
 
-    # Verify SQLite persisted 1 run with 6 agent outputs
     runs = list_workflow_runs(db_path=temp_db)
     assert len(runs) == 1
     assert len(list_agent_outputs(runs[0]["run_id"], db_path=temp_db)) == 6
 
-    # Test PENDING checkpoint path via UI
     at.selectbox(key="input_approval").select("PENDING")
     at.form_submit_button[0].click().run()
     assert not at.exception

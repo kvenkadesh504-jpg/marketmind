@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from models.schemas import CampaignExecutionOutput, SimulatedChannelRow
-from simulator.campaign_simulator import simulate_campaign_performance
+from app.models.schemas import CampaignExecutionOutput, SimulatedChannelRow
+from app.simulator.campaign_simulator import simulate_campaign_performance
 
 
 def run_execution_agent(state: dict[str, Any]) -> dict[str, Any]:

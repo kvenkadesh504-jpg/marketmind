@@ -2,50 +2,55 @@
 
 Enterprise Multi-Agent Generative AI Marketing Intelligence Platform.
 
-## Business Context (Demo Assumptions)
+## Repository Structure
 
-Primary business requirements follow **Day 1 Marketing Team Handoff.pdf**:
+- `frontend/` — React 19 + TypeScript + Vite + Tailwind CSS + React Router + Recharts foundation.
+- `backend/` — Canonical Python core (six agents, LangGraph orchestration, Brand Guard, Human Approval, KPI rules, simulator, and SQLite persistence; FastAPI endpoints and LLM/RAG integration planned for Phase 2+).
+- `streamlit_app/` — Operational Day 1 Streamlit UI adapter importing `backend/app/` directly.
+- `docs/` — Architecture and migration documentation.
 
-- **Demo Business:** CodeUp Academy (fictional demo business), Coimbatore, Tamil Nadu
-- **Courses:** Python, Java, Web Development
-- **Objective:** 200 completed registrations for a free introductory session in 30 days on a proposed ₹10,000 budget
-- **Guardrails:** Strictly separate `REAL` and `SIMULATED` data; count one registration per email; email consent unchecked by default; no unsupported job, salary, placement, or certification claims; calculate ROAS only when verified revenue data exists.
+## Six Specialized AI Agents
 
-## Six AI Agent Architecture
-
-1. **Market Research Agent** — Competitive landscape (GUVI, Scaler, Great Learning) & cited market intelligence.
+1. **Market Research Agent** — Competitive landscape (GUVI, Scaler, Great Learning) & market intelligence.
 2. **Customer Intelligence Agent** — Persona validation (College student, Fresh graduate, Coding beginner) & buyer barriers.
-3. **Marketing Strategy Agent** — Channel split, ₹10,000 budget allocation, 30-day calendar & feasibility assessment.
-4. **Creative Content Agent** — Brand-aligned copy, single-variable A/B variants & Brand Guard checks (`PASS` / `REVIEW` / `REJECT`).
-5. **Campaign Execution Agent** — Consented registration intake, UTM attribution & launch pacing.
-6. **Analytics & Optimization Agent** — KPI formulas (`CTR`, `Conversion Rate`, `CPL`, `ROAS`) with numerator, denominator, formula & reporting period.
+3. **Marketing Strategy Agent** — Channel split, ₹10,000 budget allocation, 30-day calendar & feasibility check.
+4. **Creative Content Agent** — Brand-aligned copy & 3 single-variable A/B pairs checked by Brand Guard.
+5. **Campaign Execution Agent** — Consented sign-up rules & Campaign Preview forecasting.
+6. **Analytics & Optimization Agent** — KPI formulas (`CTR`, `Conversion Rate`, `CPL`, `ROAS`), A/B minimum-sample guardrail, and strategy feedback.
 
-Planned backend stack: Python, FastAPI, LangGraph, Gemini API, PostgreSQL, Redis, and Pandas (not implemented in Step 2).
+## Launch & Verification Commands
 
-## Frontend Stack
+### 1. Frontend (`frontend/`)
 
-- **React 19** + **TypeScript** (strict mode)
-- **Vite 8**
-- **Tailwind CSS v4**
-- **React Router DOM**
-- **Lucide React**
-- **Recharts**
-
-## Local Development (Windows)
-
-If PowerShell script execution is restricted (`ExecutionPolicy: Restricted`), invoke npm via `npm.cmd`:
+On Windows PowerShell with `Restricted` execution policy, invoke npm via `npm.cmd`:
 
 ```powershell
-npm.cmd install
+cd frontend
+npm.cmd ci
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd run build
 npm.cmd run dev
 ```
 
-### Available Scripts
+### 2. Backend Tests (`backend/`)
 
-| Command                    | Purpose                                            |
-| :------------------------- | :------------------------------------------------- |
-| `npm.cmd run dev`          | Start Vite development server                      |
-| `npm.cmd run build`        | Type-check and build production bundle             |
-| `npm.cmd run typecheck`    | Run TypeScript compiler checks (`tsc -b --noEmit`) |
-| `npm.cmd run lint`         | Run ESLint across the repository                   |
-| `npm.cmd run format:check` | Verify formatting with Prettier                    |
+Using the existing Python 3.12 virtual environment:
+
+```powershell
+cd backend
+..\streamlit_app\.venv\Scripts\python.exe -m pytest -v
+```
+
+### 3. Streamlit Application (`streamlit_app/`)
+
+```powershell
+cd streamlit_app
+.\.venv\Scripts\streamlit.exe run app.py
+```
+
+Default local URL: `http://127.0.0.1:8501`
+
+## Documentation
+
+- See [docs/architecture-migration.md](docs/architecture-migration.md) for the Day 2 Phase 1 migration layout and architecture decisions.

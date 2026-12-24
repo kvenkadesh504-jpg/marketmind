@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from models.schemas import ContentOutput, ContentVariant
+from app.models.schemas import ContentOutput, ContentVariant
 
 
 def run_content_agent(state: dict[str, Any]) -> dict[str, Any]:

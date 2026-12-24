@@ -6,8 +6,8 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 from uuid import uuid4
 
-from models.schemas import BusinessGoalInput
-from orchestration.state import MarketingWorkflowState
+from app.models.schemas import BusinessGoalInput
+from app.orchestration.state import MarketingWorkflowState
 
 
 def create_initial_state(goal_input: BusinessGoalInput, run_id: str | None = None) -> MarketingWorkflowState:

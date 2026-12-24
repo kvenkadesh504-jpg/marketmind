@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 from datetime import datetime
+import sys
+from pathlib import Path
 from typing import Any
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent.parent / "backend"
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
 
 import pandas as pd
 import streamlit as st
 
-from data import CODEUP_DEFAULT_INPUT
+from app.data import CODEUP_DEFAULT_INPUT
 
 _PROVENANCE_DISPLAY_MAP: dict[str, str] = {
     "SIMULATED": "Forecast / Estimated Results",

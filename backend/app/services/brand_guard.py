@@ -5,8 +5,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from data.demo_data import CODEUP_APPROVED_CTAS
-from models.schemas import BrandGuardCheckItem, BrandGuardDecision, BrandGuardOutput
+from app.data.demo_data import CODEUP_APPROVED_CTAS
+from app.models.schemas import BrandGuardCheckItem, BrandGuardDecision, BrandGuardOutput
 
 PROHIBITED_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (
