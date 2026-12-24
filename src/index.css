@@ -1,0 +1,45 @@
+@import 'tailwindcss';
+@import './styles/tokens.css';
+
+@theme {
+  --color-canvas: #0b1020;
+  --color-navy: #10182b;
+  --color-surface: #151d30;
+  --color-surface-elevated: #19233b;
+  --color-deep-blue: #243a63;
+  --color-violet: #7659dc;
+  --color-violet-hover: #6849d4;
+  --color-emerald: #17b890;
+  --color-amber: #e5a93c;
+  --color-rose: #e05d6f;
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #a7b2c6;
+  --color-text-muted: #7c89a3;
+
+  --font-sans: var(--mm-font-sans);
+  --font-mono: var(--mm-font-mono);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--mm-bg);
+    color: var(--mm-text-primary);
+    font-family: var(--mm-font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  *,
+  *::before,
+  *::after {
+    border-color: var(--mm-border-subtle);
+  }
+
+  ::selection {
+    background-color: rgba(118, 89, 220, 0.35);
+    color: var(--mm-text-primary);
+  }
+}

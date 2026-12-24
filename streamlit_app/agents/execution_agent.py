@@ -1,0 +1,51 @@
+"""Agent 5: Campaign Execution Agent (Day 1 simulated execution & form rules)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from models.schemas import CampaignExecutionOutput, SimulatedChannelRow
+from simulator.campaign_simulator import simulate_campaign_performance
+
+
+def run_execution_agent(state: dict[str, Any]) -> dict[str, Any]:
+    """
+    Prepare sign-up form governance rules and execute Day 1 campaign simulation.
+    Never publishes real ads or sends real emails.
+    """
+    total_budget = float(state.get("total_budget", 10000.0))
+    duration_days = int(state.get("campaign_duration_days", 30))
+    strategy_output = state.get("strategy_output") or {}
+    content_output = state.get("content_output") or {}
+
+    channel_split = strategy_output.get("channel_split", [])
+    variants = content_output.get("variants", [])
+
+    simulated_dicts = simulate_campaign_performance(
+        total_budget=total_budget,
+        duration_days=duration_days,
+        channel_split=channel_split,
+        variants=variants,
+    )
+    simulated_rows = [SimulatedChannelRow(**row) for row in simulated_dicts]
+
+    output = CampaignExecutionOutput(
+        data_label="Forecast / Estimated Results",
+        campaign_status="SIMULATED_COMPLETED",
+        signup_form_rules={
+            "required_fields": ["full_name", "email", "status", "course_interest", "email_consent"],
+            "optional_fields": ["city"],
+            "auto_captured": ["utm_source"],
+            "email_consent_default": False,
+            "email_requires_consent": True,
+            "deduplication_rule": "Count one registration per unique email address.",
+            "real_personal_data_used": False,
+            "demo_disclosure_required": True,
+        },
+        simulated_rows=simulated_rows,
+        notes=(
+            "Forecast / Estimated Results: Modeled campaign preview metrics only. "
+            "No live advertising spend occurred and no automated emails were sent."
+        ),
+    )
+    return output.model_dump()

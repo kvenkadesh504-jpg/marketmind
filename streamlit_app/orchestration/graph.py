@@ -1,0 +1,191 @@
+"""LangGraph workflow connecting the six specialized MarketMind AI agents."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from langgraph.graph import END, START, StateGraph
+
+from agents import (
+    run_analytics_optimizer_agent,
+    run_content_agent,
+    run_customer_agent,
+    run_execution_agent,
+    run_research_agent,
+    run_strategy_agent,
+)
+from database import save_workflow_run
+from models.schemas import BusinessGoalInput
+from orchestration.state import MarketingWorkflowState
+from orchestration.supervisor import (
+    create_initial_state,
+    execute_node_safely,
+    route_after_human_approval,
+)
+from services import build_final_marketing_report, validate_content_with_brand_guard
+
+
+def _market_research_node(state: MarketingWorkflowState) -> dict[str, Any]:
+    return execute_node_safely(
+        "Market Research Agent",
+        state,
+        lambda s: {"research_output": run_research_agent(dict(s))},
+    )
+
+
+def _customer_intelligence_node(state: MarketingWorkflowState) -> dict[str, Any]:
+    def _run(s: MarketingWorkflowState) -> dict[str, Any]:
+        customer_output = run_customer_agent(dict(s))
+        return {
+            "customer_output": customer_output,
+            "personas": list(customer_output.get("personas", [])),
+        }
+
+    return execute_node_safely("Customer Intelligence Agent", state, _run)
+
+
+def _marketing_strategy_node(state: MarketingWorkflowState) -> dict[str, Any]:
+    return execute_node_safely(
+        "Marketing Strategy Agent",
+        state,
+        lambda s: {"strategy_output": run_strategy_agent(dict(s))},
+    )
+
+
+def _creative_content_node(state: MarketingWorkflowState) -> dict[str, Any]:
+    return execute_node_safely(
+        "Creative Content Agent",
+        state,
+        lambda s: {"content_output": run_content_agent(dict(s))},
+    )
+
+
+def _brand_guard_node(state: MarketingWorkflowState) -> dict[str, Any]:
+    return execute_node_safely(
+        "Brand Guard Validation",
+        state,
+        lambda s: {
+            "brand_guard_output": validate_content_with_brand_guard(dict(s.get("content_output") or {}))
+        },
+    )
+
+
+def _human_approval_node(state: MarketingWorkflowState) -> dict[str, Any]:
+    def _run(s: MarketingWorkflowState) -> dict[str, Any]:
+        approval = s.get("approval_status", "PENDING")
+        if approval == "APPROVED":
+            return {"campaign_status": "READY_FOR_SIMULATION"}
+        return {
+            "campaign_status": f"PAUSED_{approval}",
+            "workflow_status": "AWAITING_HUMAN_APPROVAL",
+        }
+
+    return execute_node_safely("Human Approval Checkpoint", state, _run)
+
+
+def _campaign_execution_node(state: MarketingWorkflowState) -> dict[str, Any]:
+    def _run(s: MarketingWorkflowState) -> dict[str, Any]:
+        execution_output = run_execution_agent(dict(s))
+        return {
+            "execution_output": execution_output,
+            "campaign_status": str(execution_output.get("campaign_status", "SIMULATED_COMPLETED")),
+        }
+
+    return execute_node_safely("Campaign Execution Agent", state, _run)
+
+
+def _analytics_optimization_node(state: MarketingWorkflowState) -> dict[str, Any]:
+    return execute_node_safely(
+        "Analytics & Optimization Agent",
+        state,
+        lambda s: {"analytics_output": run_analytics_optimizer_agent(dict(s))},
+    )
+
+
+def _feedback_to_strategy_node(state: MarketingWorkflowState) -> dict[str, Any]:
+    def _run(s: MarketingWorkflowState) -> dict[str, Any]:
+        analytics_output = s.get("analytics_output") or {}
+        return {
+            "feedback_to_strategy": str(analytics_output.get("feedback_to_strategy", "")),
+        }
+
+    return execute_node_safely("Feedback to Strategy", state, _run)
+
+
+def _final_report_node(state: MarketingWorkflowState) -> dict[str, Any]:
+    def _run(s: MarketingWorkflowState) -> dict[str, Any]:
+        status = (
+            "FAILED"
+            if s.get("errors")
+            else "COMPLETED"
+            if s.get("approval_status") == "APPROVED"
+            else "AWAITING_HUMAN_APPROVAL"
+        )
+        updated = dict(s)
+        updated["workflow_status"] = status
+        report = build_final_marketing_report(updated)
+        return {
+            "workflow_status": status,
+            "final_report": report,
+        }
+
+    return execute_node_safely("Final Marketing Report", state, _run)
+
+
+def build_marketing_graph():
+    """Compile the Day 1 MarketMind AI LangGraph StateGraph."""
+    builder = StateGraph(MarketingWorkflowState)
+
+    builder.add_node("market_research", _market_research_node)
+    builder.add_node("customer_intelligence", _customer_intelligence_node)
+    builder.add_node("marketing_strategy", _marketing_strategy_node)
+    builder.add_node("creative_content", _creative_content_node)
+    builder.add_node("brand_guard", _brand_guard_node)
+    builder.add_node("human_approval", _human_approval_node)
+    builder.add_node("campaign_execution", _campaign_execution_node)
+    builder.add_node("analytics_optimization", _analytics_optimization_node)
+    builder.add_node("feedback_to_strategy", _feedback_to_strategy_node)
+    builder.add_node("final_report", _final_report_node)
+
+    builder.add_edge(START, "market_research")
+    builder.add_edge("market_research", "customer_intelligence")
+    builder.add_edge("customer_intelligence", "marketing_strategy")
+    builder.add_edge("marketing_strategy", "creative_content")
+    builder.add_edge("creative_content", "brand_guard")
+    builder.add_edge("brand_guard", "human_approval")
+
+    builder.add_conditional_edges(
+        "human_approval",
+        route_after_human_approval,
+        {
+            "campaign_execution": "campaign_execution",
+            "final_report": "final_report",
+        },
+    )
+
+    builder.add_edge("campaign_execution", "analytics_optimization")
+    builder.add_edge("analytics_optimization", "feedback_to_strategy")
+    builder.add_edge("feedback_to_strategy", "final_report")
+    builder.add_edge("final_report", END)
+
+    return builder.compile()
+
+
+def run_marketing_workflow(
+    goal_input: BusinessGoalInput,
+    *,
+    persist: bool = True,
+    db_path: Path | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Execute the compiled LangGraph workflow and optionally save results to SQLite."""
+    initial_state = create_initial_state(goal_input)
+    run_id = str(initial_state["run_id"])
+
+    graph = build_marketing_graph()
+    final_state = dict(graph.invoke(initial_state))
+
+    if persist:
+        save_workflow_run(run_id=run_id, state=final_state, db_path=db_path)
+
+    return run_id, final_state
