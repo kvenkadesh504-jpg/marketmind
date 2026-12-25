@@ -256,13 +256,24 @@ export function SixAgentGrid() {
         </Card>
       )}
 
-      {activeRun && activeRun.approval_status !== 'APPROVED' && (
+      {activeRun && brandGuardDecision === 'REJECT' && (
+        <div className="flex items-center gap-2 rounded-lg border border-rose/40 bg-rose/10 px-4 py-2.5 text-xs text-[#F4A6B1]">
+          <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            <strong>Brand Guard REJECT is non-overridable.</strong> Human Approval cannot release
+            this run. Downstream Campaign Execution and Analytics remain blocked until creative
+            content is corrected and revalidated.
+          </span>
+        </div>
+      )}
+
+      {activeRun && brandGuardDecision !== 'REJECT' && activeRun.approval_status !== 'APPROVED' && (
         <div className="flex items-center gap-2 rounded-lg border border-amber/40 bg-amber/10 px-4 py-2.5 text-xs text-[#F2C97D]">
           <PauseCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            Downstream Campaign Execution and Analytics are paused at Human Approval (`
-            {activeRun.approval_status}`). Click <strong>Approve</strong> above to resume LangGraph
-            execution.
+            Downstream Campaign Execution and Analytics are paused at Human Approval (
+            <strong>{activeRun.approval_status}</strong>). Click <strong>Approve</strong> above to
+            resume LangGraph execution.
           </span>
         </div>
       )}

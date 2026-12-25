@@ -49,6 +49,7 @@ class Settings:
     groq_model: str = "llama-3.3-70b-versatile"
     llm_timeout_seconds: float = 15.0
     llm_max_retries: int = 1
+    llm_retry_backoff_seconds: float = 0.5
     rag_mode: RAGMode = "chroma"
     rag_min_score: float = 0.15
     has_gemini_key: bool = False
@@ -122,6 +123,10 @@ def get_settings() -> Settings:
         ),
         llm_timeout_seconds=_parse_positive_float(os.getenv("LLM_TIMEOUT_SECONDS"), 15.0),
         llm_max_retries=_parse_non_negative_int(os.getenv("LLM_MAX_RETRIES"), 1),
+        llm_retry_backoff_seconds=_parse_positive_float(
+            os.getenv("LLM_RETRY_BACKOFF_SECONDS"),
+            0.5,
+        ),
         rag_mode=_parse_rag_mode(os.getenv("RAG_MODE")),
         rag_min_score=_parse_positive_float(os.getenv("RAG_MIN_SCORE"), 0.15),
         has_gemini_key=bool(os.getenv("GEMINI_API_KEY", "").strip()),

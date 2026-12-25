@@ -24,7 +24,8 @@
 ### `agent_outputs`
 | Column | Type | Purpose |
 | --- | --- | --- |
-| `run_id` | TEXT (FK) | References `workflow_runs.run_id` |
+| `id` | INTEGER (PK) | Auto-increment row identifier |
+| `run_id` | TEXT (FK) | References `workflow_runs.run_id` (`ON DELETE CASCADE`) |
 | `agent_order` | INTEGER | `1`–`6` |
 | `agent_id` | TEXT | Canonical agent ID |
 | `agent_name` | TEXT | Display name |

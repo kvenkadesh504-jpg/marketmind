@@ -20,7 +20,9 @@ const traceColumns: readonly DataTableColumn<TraceRow>[] = [
     key: 'step',
     header: 'Step',
     numeric: true,
-    render: (row) => <span className="font-mono text-text-secondary">0{row.step}</span>,
+    render: (row) => (
+      <span className="font-mono text-text-secondary">{String(row.step).padStart(2, '0')}</span>
+    ),
   },
   {
     key: 'stage',

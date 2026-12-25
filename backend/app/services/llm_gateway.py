@@ -144,7 +144,7 @@ class LLMGateway:
         groq_model: str | None = None,
         timeout_seconds: float | None = None,
         max_retries: int | None = None,
-        retry_backoff_seconds: float = 0.5,
+        retry_backoff_seconds: float | None = None,
         retry_max_backoff_seconds: float = 4.0,
         sleep_fn: Callable[[float], None] = time.sleep,
     ) -> None:
@@ -158,7 +158,12 @@ class LLMGateway:
         self._max_retries = (
             max_retries if max_retries is not None and max_retries >= 0 else cfg.llm_max_retries
         )
-        self._retry_backoff_seconds = max(0.0, retry_backoff_seconds)
+        resolved_backoff = (
+            retry_backoff_seconds
+            if retry_backoff_seconds is not None
+            else cfg.llm_retry_backoff_seconds
+        )
+        self._retry_backoff_seconds = max(0.0, resolved_backoff)
         self._retry_max_backoff_seconds = max(self._retry_backoff_seconds, retry_max_backoff_seconds)
         self._sleep_fn = sleep_fn
         # Keys remain private to this instance and are never included in public representations.
