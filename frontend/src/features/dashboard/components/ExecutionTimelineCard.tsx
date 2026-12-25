@@ -37,6 +37,17 @@ const traceColumns: readonly DataTableColumn<TraceRow>[] = [
     ),
   },
   {
+    key: 'duration',
+    header: 'Duration',
+    align: 'right',
+    numeric: true,
+    render: (row) => (
+      <span className="font-mono text-xs text-teal">
+        {typeof row.duration_ms === 'number' ? `${row.duration_ms.toFixed(1)} ms` : '—'}
+      </span>
+    ),
+  },
+  {
     key: 'timestamp',
     header: 'UTC Timestamp',
     align: 'right',

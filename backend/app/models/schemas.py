@@ -278,11 +278,12 @@ class WorkflowRunDetailResponse(BaseModel):
     workflow_status: str
     campaign_status: str
     data_status: Literal["SIMULATED", "REAL"] = "SIMULATED"
-    execution_trace: list[dict[str, str]]
+    execution_trace: list[dict[str, object]]
     research_output: dict[str, object]
     customer_output: dict[str, object]
     strategy_output: dict[str, object]
     content_output: dict[str, object]
+    campaign_plan_output: dict[str, object] = Field(default_factory=dict)
     brand_guard_output: dict[str, object]
     execution_output: dict[str, object]
     analytics_output: dict[str, object]

@@ -43,6 +43,7 @@ def _state_to_detail_response(run_id: str, state: dict[str, Any]) -> WorkflowRun
         customer_output=dict(state.get("customer_output") or {}),
         strategy_output=dict(state.get("strategy_output") or {}),
         content_output=dict(state.get("content_output") or {}),
+        campaign_plan_output=dict(state.get("campaign_plan_output") or {}),
         brand_guard_output=dict(state.get("brand_guard_output") or {}),
         execution_output=dict(state.get("execution_output") or {}),
         analytics_output=dict(state.get("analytics_output") or {}),

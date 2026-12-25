@@ -2,19 +2,21 @@
 @import './styles/tokens.css';
 
 @theme {
-  --color-canvas: #0b1020;
-  --color-navy: #10182b;
-  --color-surface: #151d30;
-  --color-surface-elevated: #19233b;
-  --color-deep-blue: #243a63;
-  --color-violet: #7659dc;
-  --color-violet-hover: #6849d4;
-  --color-emerald: #17b890;
-  --color-amber: #e5a93c;
-  --color-rose: #e05d6f;
-  --color-text-primary: #f8fafc;
-  --color-text-secondary: #a7b2c6;
-  --color-text-muted: #7c89a3;
+  --color-canvas: var(--mm-bg);
+  --color-navy: var(--mm-navy);
+  --color-surface: var(--mm-surface);
+  --color-surface-elevated: var(--mm-surface-elevated);
+  --color-deep-blue: var(--mm-deep-blue);
+  --color-teal: var(--mm-teal);
+  --color-teal-hover: var(--mm-teal-hover);
+  --color-violet: var(--mm-violet);
+  --color-violet-hover: var(--mm-violet-hover);
+  --color-emerald: var(--mm-emerald);
+  --color-amber: var(--mm-amber);
+  --color-rose: var(--mm-rose);
+  --color-text-primary: var(--mm-text-primary);
+  --color-text-secondary: var(--mm-text-secondary);
+  --color-text-muted: var(--mm-text-muted);
 
   --font-sans: var(--mm-font-sans);
   --font-mono: var(--mm-font-mono);
@@ -27,9 +29,12 @@
     color: var(--mm-text-primary);
     font-family: var(--mm-font-sans);
     font-size: 16px;
-    line-height: 1.5;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    transition:
+      background-color 180ms ease,
+      color 180ms ease;
   }
 
   *,
@@ -39,7 +44,7 @@
   }
 
   ::selection {
-    background-color: rgba(118, 89, 220, 0.35);
+    background-color: var(--mm-teal-soft);
     color: var(--mm-text-primary);
   }
 }

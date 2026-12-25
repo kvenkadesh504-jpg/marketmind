@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import datetime, timezone
 from typing import Any, Callable
 from uuid import uuid4
@@ -35,6 +36,7 @@ def create_initial_state(goal_input: BusinessGoalInput, run_id: str | None = Non
         customer_output={},
         strategy_output={},
         content_output={},
+        campaign_plan_output={},
         brand_guard_output={},
         campaign_status="NOT_STARTED",
         execution_output={},
@@ -60,19 +62,23 @@ def execute_node_safely(
     trace = list(state.get("execution_trace") or [])
     errors = list(state.get("errors") or [])
     started = datetime.now(timezone.utc).isoformat()
+    t0 = time.perf_counter()
 
     try:
         updates = fn(state)
+        duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         trace.append(
             {
                 "stage": stage_name,
                 "status": "COMPLETED",
                 "timestamp": started,
+                "duration_ms": duration_ms,
             }
         )
         updates["execution_trace"] = trace
         return updates
     except Exception as exc:  # noqa: BLE001
+        duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         message = sanitize_secret_text(f"{stage_name} failed: {exc}")
         errors.append(message)
         trace.append(
@@ -80,6 +86,7 @@ def execute_node_safely(
                 "stage": stage_name,
                 "status": "FAILED",
                 "timestamp": started,
+                "duration_ms": duration_ms,
             }
         )
         return {

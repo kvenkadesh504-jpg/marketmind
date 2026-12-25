@@ -291,7 +291,7 @@ export function AgentsWorkbenchPage() {
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {activeRun.strategy_output.feasibility_warning && (
-                  <div className="rounded-lg border border-amber/40 bg-amber/10 px-4 py-3 text-sm text-[#F2C97D]">
+                  <div className="rounded-lg border border-amber/40 bg-[var(--mm-amber-soft)] px-4 py-3 text-sm text-[var(--mm-amber-text)]">
                     {activeRun.strategy_output.feasibility_warning}
                   </div>
                 )}

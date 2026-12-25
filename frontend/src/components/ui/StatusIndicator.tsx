@@ -17,17 +17,17 @@ const statusConfig: Record<
   active: {
     defaultLabel: 'Active',
     dotClass: 'bg-emerald',
-    textClass: 'text-[#5EE3C0]',
+    textClass: 'text-[var(--mm-teal-text)]',
   },
   completed: {
     defaultLabel: 'Completed',
     dotClass: 'bg-emerald',
-    textClass: 'text-[#5EE3C0]',
+    textClass: 'text-[var(--mm-teal-text)]',
   },
   queued: {
     defaultLabel: 'Queued',
     dotClass: 'bg-violet',
-    textClass: 'text-[#B9A7F5]',
+    textClass: 'text-[var(--mm-violet-text)]',
   },
   idle: {
     defaultLabel: 'Idle',
@@ -37,12 +37,12 @@ const statusConfig: Record<
   warning: {
     defaultLabel: 'Attention',
     dotClass: 'bg-amber',
-    textClass: 'text-[#F2C97D]',
+    textClass: 'text-[var(--mm-amber-text)]',
   },
   error: {
     defaultLabel: 'Error',
     dotClass: 'bg-rose',
-    textClass: 'text-[#F49AA6]',
+    textClass: 'text-[var(--mm-rose-text)]',
   },
 };
 

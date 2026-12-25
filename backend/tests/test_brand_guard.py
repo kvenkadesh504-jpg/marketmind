@@ -625,3 +625,30 @@ def test_upstream_outputs_are_passed_into_strategy_and_content_prompts(monkeypat
     assert "Target registrations: 150" in captured["strategy"]
     assert "Beginner Python track" in captured["content"]
     assert "Meta" in captured["content"]
+
+
+def test_campaign_planning_service_duration_ms_and_duplicate_execution_guard(tmp_path: Path) -> None:
+    db_file = tmp_path / "planner_guard.db"
+    approved_input = BusinessGoalInput(
+        **{**CODEUP_DEFAULT_INPUT.model_dump(), "human_approval_decision": "APPROVED"}
+    )
+    run_id, state = run_marketing_workflow(approved_input, persist=True, db_path=db_file)
+
+    plan = state["campaign_plan_output"]
+    assert plan["component_name"] == "Campaign Planning Service"
+    assert plan["status"] == "READY"
+    assert plan["budget_valid"] is True
+    assert plan["execution_mode"] == "SIMULATION_ONLY"
+    assert plan["channel_count"] == 3
+    assert plan["ab_pair_count"] == 3
+
+    stages = [e["stage"] for e in state["execution_trace"]]
+    assert "Campaign Planning Service" in stages
+    assert stages.index("Creative Content Agent") < stages.index("Campaign Planning Service") < stages.index("Brand Guard Validation")
+    assert all(isinstance(e.get("duration_ms"), (int, float)) for e in state["execution_trace"] if e["stage"] == "Campaign Planning Service")
+
+    # Duplicate APPROVED resume on an already SIMULATED_COMPLETED run must NOT re-execute campaign_execution.
+    trace_len_before = len(state["execution_trace"])
+    resumed_again = resume_workflow_after_approval(run_id, "APPROVED", persist=True, db_path=db_file)
+    assert resumed_again is not None
+    assert len(resumed_again["execution_trace"]) == trace_len_before

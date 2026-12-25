@@ -2,33 +2,67 @@ import {
   Activity,
   BarChart3,
   Bot,
+  Briefcase,
   FileText,
+  GitBranch,
   Layers,
+  Megaphone,
   Menu,
+  Moon,
+  Palette,
+  Plug,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
+  Sun,
   X,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
+import { useTheme } from '@/app/ThemeContext';
 import { useWorkflow } from '@/app/useWorkflow';
 import { Badge, Button, StatusIndicator } from '@/components/ui';
 import { cn, formatInrCurrency } from '@/lib';
 
-interface NavItem {
-  to: string;
+interface NavGroup {
   label: string;
-  icon: typeof Activity;
+  items: ReadonlyArray<{
+    to: string;
+    label: string;
+    icon: typeof Activity;
+  }>;
 }
 
-const NAV_ITEMS: readonly NavItem[] = [
-  { to: '/', label: 'Command Center', icon: Activity },
-  { to: '/agents', label: 'Six-Agent Workbench', icon: Bot },
-  { to: '/analytics', label: 'Analytics & Data', icon: BarChart3 },
-  { to: '/reports', label: 'Report & History', icon: FileText },
+const NAV_GROUPS: readonly NavGroup[] = [
+  {
+    label: 'Overview',
+    items: [
+      { to: '/', label: 'Enterprise Dashboard', icon: Activity },
+      { to: '/workspace', label: 'AI Marketing Workspace', icon: Briefcase },
+      { to: '/workflow', label: 'Agent Workflow', icon: GitBranch },
+    ],
+  },
+  {
+    label: 'Execution & Studio',
+    items: [
+      { to: '/agents', label: 'Agent Management', icon: Bot },
+      { to: '/campaigns', label: 'Campaign Management', icon: Megaphone },
+      { to: '/content', label: 'Content Studio', icon: Palette },
+    ],
+  },
+  {
+    label: 'Intelligence & Ops',
+    items: [
+      { to: '/analytics', label: 'Analytics Dashboard', icon: BarChart3 },
+      { to: '/optimization', label: 'Optimization Center', icon: Sparkles },
+      { to: '/integrations', label: 'Integration Center', icon: Plug },
+      { to: '/reports', label: 'Reports & History', icon: FileText },
+    ],
+  },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const { theme, toggleTheme } = useTheme();
   const { health, defaultProfile, activeRun, apiError, clearError, refreshHealth } = useWorkflow();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [isRefreshingHealth, setIsRefreshingHealth] = useState(false);
@@ -41,62 +75,69 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between gap-6 p-4">
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         <div className="flex items-center gap-3 px-2 pt-1">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-violet/40 bg-violet/15 text-violet">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-teal/40 bg-[var(--mm-teal-soft)] text-teal">
             <Layers className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold tracking-tight text-text-primary">
               MarketMind AI
             </p>
-            <p className="truncate text-xs text-text-secondary">AI Agent Command Center</p>
+            <p className="truncate text-xs text-text-secondary">Multi-Agent Marketing</p>
           </div>
         </div>
 
-        <nav aria-label="Primary navigation" className="flex flex-col gap-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                onClick={() => setMobileNavOpen(false)}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150',
-                    isActive
-                      ? 'border border-violet/40 bg-violet/15 text-text-primary'
-                      : 'border border-transparent text-text-secondary hover:bg-surface hover:text-text-primary',
-                  )
-                }
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{item.label}</span>
-              </NavLink>
-            );
-          })}
+        <nav aria-label="Primary navigation" className="flex flex-col gap-5">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label} className="flex flex-col gap-1">
+              <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                {group.label}
+              </p>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === '/'}
+                    onClick={() => setMobileNavOpen(false)}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150',
+                        isActive
+                          ? 'border border-teal/40 bg-[var(--mm-teal-soft)] text-text-primary'
+                          : 'border border-transparent text-text-secondary hover:bg-surface-elevated hover:text-text-primary',
+                      )
+                    }
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                  </NavLink>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="rounded-xl border border-deep-blue bg-surface p-3.5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-            Sample Business Profile
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+            Active Sample Profile
           </p>
-          <p className="mt-1.5 text-sm font-semibold text-text-primary">
+          <p className="mt-1 text-sm font-semibold text-text-primary">
             {defaultProfile?.default_input.business_name ?? 'CodeUp Academy'}
           </p>
           <p className="mt-0.5 text-xs text-text-secondary">
             {defaultProfile?.default_input.location ?? 'Coimbatore, Tamil Nadu'}
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            <Badge variant="info">
+            <Badge variant="teal">
               {formatInrCurrency(defaultProfile?.default_input.total_budget ?? 10000)}
             </Badge>
             <Badge variant="neutral">
               {defaultProfile?.default_input.campaign_duration_days ?? 30}d
             </Badge>
-            <Badge variant="emerald">
+            <Badge variant="violet">
               {defaultProfile?.default_input.target_registrations ?? 200} target
             </Badge>
           </div>
@@ -105,8 +146,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="rounded-xl border border-deep-blue bg-surface p-3.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">
-          <ShieldCheck className="h-4 w-4 text-emerald shrink-0" aria-hidden="true" />
-          <span>Backend Security &amp; State</span>
+          <ShieldCheck className="h-4 w-4 shrink-0 text-teal" aria-hidden="true" />
+          <span>System Status</span>
         </div>
         <div className="mt-2.5 flex flex-col gap-1.5 text-xs text-text-secondary">
           <div className="flex items-center justify-between">
@@ -123,11 +164,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span>Gemini / Groq</span>
+            <span>LLM Gateway</span>
             <span className="font-mono text-text-primary">
               {health?.providers.gemini_configured || health?.providers.groq_configured
                 ? 'Configured'
-                : 'Offline Mode'}
+                : 'Offline'}
             </span>
           </div>
         </div>
@@ -136,7 +177,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-canvas text-text-primary flex">
+    <div className="flex min-h-screen bg-canvas text-text-primary">
       {/* Desktop Sidebar */}
       <aside className="hidden w-68 shrink-0 border-r border-deep-blue bg-navy lg:block">
         <div className="sticky top-0 h-screen overflow-y-auto">{sidebarContent}</div>
@@ -150,7 +191,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-72 border-r border-deep-blue bg-navy">
+          <aside className="relative z-10 w-72 overflow-y-auto border-r border-deep-blue bg-navy">
             <div className="flex justify-end p-2">
               <Button
                 variant="ghost"
@@ -168,7 +209,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-deep-blue bg-navy/95 px-4 py-3 sm:px-6">
+        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-deep-blue bg-navy px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
@@ -183,21 +224,36 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Badge variant="violet" size="md">
                 Sample Business Profile
               </Badge>
-              <Badge variant="info" size="md">
-                Forecast / Estimated Results
+              <Badge variant="warning" size="md">
+                Simulation Mode
               </Badge>
-              <Badge variant="emerald" size="md">
+              <Badge variant="teal" size="md">
                 Verified Actuals: 0
               </Badge>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             {activeRun && (
               <span className="hidden font-mono text-xs text-text-secondary sm:inline">
                 Run: <strong className="text-text-primary">{activeRun.run_id}</strong>
               </span>
             )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              leftIcon={
+                theme === 'dark' ? (
+                  <Sun className="h-3.5 w-3.5" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5" />
+                )
+              }
+            >
+              {theme === 'dark' ? 'Light' : 'Dark'}
+            </Button>
             <Button
               variant="secondary"
               size="sm"
@@ -214,7 +270,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {apiError && (
             <div
               role="alert"
-              className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose/40 bg-rose/10 px-4 py-3 text-sm text-[#F49AA6]"
+              className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose/40 bg-[var(--mm-rose-soft)] px-4 py-3 text-sm text-[var(--mm-rose-text)]"
             >
               <span>{apiError}</span>
               <Button variant="ghost" size="sm" onClick={clearError}>

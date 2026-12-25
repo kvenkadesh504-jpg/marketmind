@@ -1,27 +1,45 @@
-:root {
-  /* Core Brand & Surface Palette */
-  --mm-bg: #0b1020;
-  --mm-navy: #10182b;
-  --mm-surface: #151d30;
-  --mm-surface-elevated: #19233b;
-  --mm-deep-blue: #243a63;
+:root,
+[data-theme='dark'] {
+  /* Official MarketMind AI Enterprise Palette — Dark (Default) */
+  --mm-bg: #101827;
+  --mm-navy: #0c1320;
+  --mm-surface: #17243a;
+  --mm-surface-elevated: #1e2f4a;
+  --mm-deep-blue: #263956;
 
   /* Accent & Semantic Colors */
-  --mm-violet: #7659dc;
-  --mm-violet-hover: #6849d4;
-  --mm-emerald: #17b890;
-  --mm-amber: #e5a93c;
-  --mm-rose: #e05d6f;
+  --mm-teal: #19c6b4;
+  --mm-teal-hover: #14b0a0;
+  --mm-teal-soft: rgba(25, 198, 180, 0.14);
+  --mm-violet: #8b78f6;
+  --mm-violet-hover: #7a66ea;
+  --mm-violet-soft: rgba(139, 120, 246, 0.14);
+  --mm-emerald: #19c6b4;
+  --mm-amber: #e8b65a;
+  --mm-amber-soft: rgba(232, 182, 90, 0.14);
+  --mm-rose: #f06a7c;
+  --mm-rose-soft: rgba(240, 106, 124, 0.14);
+
+  /* Badge readable text colors */
+  --mm-teal-text: #5eead4;
+  --mm-violet-text: #c4b8fd;
+  --mm-amber-text: #f5d38c;
+  --mm-rose-text: #fda4af;
 
   /* Typography Colors */
-  --mm-text-primary: #f8fafc;
-  --mm-text-secondary: #a7b2c6;
-  --mm-text-muted: #7c89a3;
+  --mm-text-primary: #f1f5f9;
+  --mm-text-secondary: #a8b7cc;
+  --mm-text-muted: #7f91ac;
 
   /* Borders & Focus */
-  --mm-border-subtle: #243a63;
-  --mm-border-strong: #324f84;
-  --mm-focus-ring: #7659dc;
+  --mm-border-subtle: #263956;
+  --mm-border-strong: #385077;
+  --mm-focus-ring: #19c6b4;
+
+  /* Chart Surfaces */
+  --mm-chart-grid: #263956;
+  --mm-chart-axis: #a8b7cc;
+  --mm-tooltip-bg: #0c1320;
 
   /* Typography Families */
   --mm-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -33,4 +51,50 @@
   --mm-radius-md: 0.5rem;
   --mm-radius-lg: 0.75rem;
   --mm-radius-xl: 1rem;
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  /* Official MarketMind AI Enterprise Palette — Light */
+  --mm-bg: #f4f7fb;
+  --mm-navy: #ffffff;
+  --mm-surface: #ffffff;
+  --mm-surface-elevated: #edf2f8;
+  --mm-deep-blue: #d6dfec;
+
+  /* Accent & Semantic Colors (accessible contrast on white) */
+  --mm-teal: #0f9b8d;
+  --mm-teal-hover: #0c8276;
+  --mm-teal-soft: rgba(15, 155, 141, 0.12);
+  --mm-violet: #6d55e0;
+  --mm-violet-hover: #5b43cf;
+  --mm-violet-soft: rgba(109, 85, 224, 0.11);
+  --mm-emerald: #0f9b8d;
+  --mm-amber: #b7791f;
+  --mm-amber-soft: rgba(183, 121, 31, 0.12);
+  --mm-rose: #c5304f;
+  --mm-rose-soft: rgba(197, 48, 79, 0.11);
+
+  /* Badge readable text colors */
+  --mm-teal-text: #0b6e64;
+  --mm-violet-text: #523bbf;
+  --mm-amber-text: #8c5a0f;
+  --mm-rose-text: #9b1c36;
+
+  /* Typography Colors */
+  --mm-text-primary: #101827;
+  --mm-text-secondary: #43536b;
+  --mm-text-muted: #64748b;
+
+  /* Borders & Focus */
+  --mm-border-subtle: #d6dfec;
+  --mm-border-strong: #b4c2d8;
+  --mm-focus-ring: #0f9b8d;
+
+  /* Chart Surfaces */
+  --mm-chart-grid: #dce4f0;
+  --mm-chart-axis: #43536b;
+  --mm-tooltip-bg: #ffffff;
+
+  color-scheme: light;
 }

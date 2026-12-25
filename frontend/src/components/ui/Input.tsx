@@ -68,7 +68,7 @@ export function Input({
       {(error || helperText) && (
         <p
           id={helperId}
-          className={cn('text-xs', error ? 'text-[#F49AA6]' : 'text-text-secondary')}
+          className={cn('text-xs', error ? 'text-[var(--mm-rose-text)]' : 'text-text-secondary')}
         >
           {error ?? helperText}
         </p>

@@ -24,7 +24,7 @@ export function CustomTooltip({ active, payload, label, valuePrefix = '' }: Cust
           <div key={`${entry.name ?? 'series'}-${idx}`} className="flex items-center gap-2">
             <span
               className="h-2 w-2 rounded-full shrink-0"
-              style={{ backgroundColor: entry.color ?? '#7659DC' }}
+              style={{ backgroundColor: entry.color ?? 'var(--mm-teal)' }}
               aria-hidden="true"
             />
             <span className="text-text-secondary">{entry.name}:</span>

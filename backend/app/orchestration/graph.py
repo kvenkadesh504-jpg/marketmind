@@ -24,6 +24,7 @@ from app.orchestration.supervisor import (
     route_after_human_approval,
 )
 from app.services import build_final_marketing_report, validate_content_with_brand_guard
+from app.services.campaign_planner import build_campaign_plan
 
 
 def _market_research_node(state: MarketingWorkflowState) -> dict[str, Any]:
@@ -58,6 +59,14 @@ def _creative_content_node(state: MarketingWorkflowState) -> dict[str, Any]:
         "Creative Content Agent",
         state,
         lambda s: {"content_output": run_content_agent(dict(s))},
+    )
+
+
+def _campaign_planning_node(state: MarketingWorkflowState) -> dict[str, Any]:
+    return execute_node_safely(
+        "Campaign Planning Service",
+        state,
+        lambda s: {"campaign_plan_output": build_campaign_plan(dict(s))},
     )
 
 
@@ -225,6 +234,7 @@ def build_marketing_graph():
     builder.add_node("customer_intelligence", _customer_intelligence_node)
     builder.add_node("marketing_strategy", _marketing_strategy_node)
     builder.add_node("creative_content", _creative_content_node)
+    builder.add_node("campaign_planning", _campaign_planning_node)
     builder.add_node("brand_guard", _brand_guard_node)
     builder.add_node("human_approval", _human_approval_node)
     builder.add_node("campaign_execution", _campaign_execution_node)
@@ -236,7 +246,8 @@ def build_marketing_graph():
     builder.add_edge("market_research", "customer_intelligence")
     builder.add_edge("customer_intelligence", "marketing_strategy")
     builder.add_edge("marketing_strategy", "creative_content")
-    builder.add_edge("creative_content", "brand_guard")
+    builder.add_edge("creative_content", "campaign_planning")
+    builder.add_edge("campaign_planning", "brand_guard")
     builder.add_edge("brand_guard", "human_approval")
 
     builder.add_conditional_edges(
@@ -316,6 +327,15 @@ def resume_workflow_after_approval(
         return None
 
     existing_state = dict(record["state"])
+    # Prevent duplicate simulated execution when an already-completed run is approved again.
+    if (
+        decision == "APPROVED"
+        and existing_state.get("campaign_status") == "SIMULATED_COMPLETED"
+        and existing_state.get("approval_status") == "APPROVED"
+        and existing_state.get("execution_output")
+    ):
+        return existing_state
+
     existing_state["approval_status"] = decision
     if feedback_note is not None:
         existing_state["approval_feedback_note"] = feedback_note

@@ -13,7 +13,7 @@ const variantClasses: Record<CardVariant, string> = {
   default: 'bg-surface border border-deep-blue',
   navy: 'bg-navy border border-deep-blue',
   interactive:
-    'bg-surface border border-deep-blue transition-colors duration-150 hover:border-[#324f84] hover:bg-surface-elevated',
+    'bg-surface border border-deep-blue transition-colors duration-150 hover:border-[var(--mm-border-strong)] hover:bg-surface-elevated',
 };
 
 const paddingClasses: Record<CardPadding, string> = {

@@ -19,8 +19,8 @@ export function CommandCenterPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="AI Marketing Command Center"
-        description="Orchestrate MarketMind AI's six specialized LangGraph agents via FastAPI, inspect Brand Guard & Human Approval checkpoints, and analyze simulated forecasts separately from real actuals."
+        title="Enterprise Dashboard"
+        description="Orchestrate MarketMind AI's six specialized LangGraph agents, Campaign Planning Service, Brand Guard, and Human Approval checkpoints with strict Forecast vs. Actuals separation."
         badge={
           activeRun ? (
             <Badge

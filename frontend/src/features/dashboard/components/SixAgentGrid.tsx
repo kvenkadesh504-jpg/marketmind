@@ -257,7 +257,7 @@ export function SixAgentGrid() {
       )}
 
       {activeRun && brandGuardDecision === 'REJECT' && (
-        <div className="flex items-center gap-2 rounded-lg border border-rose/40 bg-rose/10 px-4 py-2.5 text-xs text-[#F4A6B1]">
+        <div className="flex items-center gap-2 rounded-lg border border-rose/40 bg-[var(--mm-rose-soft)] px-4 py-2.5 text-xs text-[var(--mm-rose-text)]">
           <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
             <strong>Brand Guard REJECT is non-overridable.</strong> Human Approval cannot release
@@ -268,7 +268,7 @@ export function SixAgentGrid() {
       )}
 
       {activeRun && brandGuardDecision !== 'REJECT' && activeRun.approval_status !== 'APPROVED' && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber/40 bg-amber/10 px-4 py-2.5 text-xs text-[#F2C97D]">
+        <div className="flex items-center gap-2 rounded-lg border border-amber/40 bg-[var(--mm-amber-soft)] px-4 py-2.5 text-xs text-[var(--mm-amber-text)]">
           <PauseCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
             Downstream Campaign Execution and Analytics are paused at Human Approval (

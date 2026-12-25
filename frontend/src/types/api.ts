@@ -215,10 +215,30 @@ export interface ApiFinalMarketingReport {
   disclaimer: string;
 }
 
+export interface ApiCampaignPlanOutput {
+  component_name?: string;
+  status?: 'READY' | 'REVIEW_REQUIRED';
+  budget_valid?: boolean;
+  proposed_budget_inr?: number;
+  total_allocated_inr?: number;
+  budget_delta_inr?: number;
+  schedule_days?: number;
+  target_registrations?: number;
+  channel_count?: number;
+  calendar_phase_count?: number;
+  variant_count?: number;
+  ab_pair_count?: number;
+  issues?: string[];
+  readiness_note?: string;
+  execution_mode?: string;
+}
+
 export interface ExecutionTraceEntry {
   stage: string;
   status: string;
   timestamp: string;
+  duration_ms?: number;
+  detail?: string;
 }
 
 export interface WorkflowRunSummary {
@@ -255,6 +275,7 @@ export interface WorkflowRunDetailResponse {
   customer_output: ApiCustomerOutput;
   strategy_output: ApiStrategyOutput;
   content_output: ApiContentOutput;
+  campaign_plan_output?: ApiCampaignPlanOutput;
   brand_guard_output: ApiBrandGuardOutput;
   execution_output: ApiCampaignExecutionOutput;
   analytics_output: ApiAnalyticsOutput;

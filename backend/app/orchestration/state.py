@@ -29,6 +29,7 @@ class MarketingWorkflowState(TypedDict, total=False):
     customer_output: dict[str, Any]
     strategy_output: dict[str, Any]
     content_output: dict[str, Any]
+    campaign_plan_output: dict[str, Any]
     brand_guard_output: dict[str, Any]
     campaign_status: str
     execution_output: dict[str, Any]
@@ -42,5 +43,5 @@ class MarketingWorkflowState(TypedDict, total=False):
     review_reasons: list[str]
     review_override_acknowledged: bool
     workflow_status: str
-    execution_trace: list[dict[str, str]]
+    execution_trace: list[dict[str, Any]]
     errors: list[str]

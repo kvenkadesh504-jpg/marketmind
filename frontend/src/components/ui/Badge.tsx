@@ -1,7 +1,8 @@
 import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib';
 
-export type BadgeVariant = 'neutral' | 'violet' | 'emerald' | 'info' | 'warning' | 'danger';
+export type BadgeVariant =
+  'neutral' | 'teal' | 'violet' | 'emerald' | 'info' | 'warning' | 'danger';
 export type BadgeSize = 'sm' | 'md';
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -10,12 +11,13 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-  neutral: 'bg-navy text-text-secondary border-deep-blue',
-  violet: 'bg-violet/15 text-[#B9A7F5] border-violet/40',
-  emerald: 'bg-emerald/15 text-[#5EE3C0] border-emerald/40',
-  info: 'bg-deep-blue/45 text-text-primary border-[#324f84]',
-  warning: 'bg-amber/15 text-[#F2C97D] border-amber/40',
-  danger: 'bg-rose/15 text-[#F49AA6] border-rose/40',
+  neutral: 'bg-surface-elevated text-text-secondary border-deep-blue',
+  teal: 'bg-[var(--mm-teal-soft)] text-[var(--mm-teal-text)] border-teal/40',
+  violet: 'bg-[var(--mm-violet-soft)] text-[var(--mm-violet-text)] border-violet/40',
+  emerald: 'bg-[var(--mm-teal-soft)] text-[var(--mm-teal-text)] border-teal/40',
+  info: 'bg-surface-elevated text-text-primary border-[var(--mm-border-strong)]',
+  warning: 'bg-[var(--mm-amber-soft)] text-[var(--mm-amber-text)] border-amber/40',
+  danger: 'bg-[var(--mm-rose-soft)] text-[var(--mm-rose-text)] border-rose/40',
 };
 
 const sizeClasses: Record<BadgeSize, string> = {
