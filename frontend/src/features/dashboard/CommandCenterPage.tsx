@@ -1,7 +1,9 @@
 import { lazy, Suspense } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
-import { Badge, Skeleton } from '@/components/ui';
+import { Badge, Button, Skeleton } from '@/components/ui';
 import { CampaignBriefForm } from './components/CampaignBriefForm';
 import { ExecutionTimelineCard } from './components/ExecutionTimelineCard';
 import { KpiScorecardGrid } from './components/KpiScorecardGrid';
@@ -13,25 +15,41 @@ const BudgetAndChannelCharts = lazy(() =>
   })),
 );
 
+function formatCampaignStatus(status: string): string {
+  const mapped: Record<string, string> = {
+    SIMULATED_COMPLETED: 'Simulation completed',
+    PAUSED_PENDING: 'Paused — pending approval',
+    PAUSED_REJECTED: 'Paused — rejected',
+    ACTIVE_SIMULATED: 'Simulation active',
+  };
+  return (
+    mapped[status] ??
+    status
+      .replaceAll('_', ' ')
+      .toLowerCase()
+      .replace(/^\w/, (c) => c.toUpperCase())
+  );
+}
+
 export function CommandCenterPage() {
   const { activeRun, isBootstrapping } = useWorkflow();
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-7">
       <PageHeader
         eyebrow={
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
-            Neo-Luxury Intelligence · Executive Overview
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-text-muted">
+            Overview
           </span>
         }
-        title="Enterprise Dashboard"
-        description="Orchestrate MarketMind AI's six specialized LangGraph agents, Campaign Planning Service, Brand Guard, and Human Approval checkpoints with strict Forecast vs. Actuals separation."
+        title="Dashboard"
+        description="Monitor campaign forecasts, governance status, and agent execution across the active workflow run."
         badge={
           activeRun ? (
             <Badge
               variant={
                 activeRun.workflow_status === 'COMPLETED'
-                  ? 'emerald'
+                  ? 'teal'
                   : activeRun.workflow_status === 'FAILED'
                     ? 'danger'
                     : 'warning'
@@ -50,33 +68,53 @@ export function CommandCenterPage() {
           activeRun ? (
             <>
               <span>
-                Active Run:{' '}
-                <strong className="font-mono text-text-primary">{activeRun.run_id}</strong>
+                Run <strong className="font-mono text-text-primary">{activeRun.run_id}</strong>
               </span>
-              <span>Business: {activeRun.business_name}</span>
-              <span>Campaign Status: {activeRun.campaign_status}</span>
+              <span>{activeRun.business_name}</span>
+              <span className="text-text-muted">
+                {formatCampaignStatus(activeRun.campaign_status)}
+              </span>
             </>
           ) : (
-            <span>Submit the brief below or select a saved run from Report &amp; History.</span>
+            <span>Launch a campaign brief below or open Reports &amp; History.</span>
+          )
+        }
+        actions={
+          activeRun && (
+            <Link to="/workflow">
+              <Button
+                variant="secondary"
+                size="sm"
+                rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+              >
+                Open Workflow
+              </Button>
+            </Link>
           )
         }
       />
 
       {isBootstrapping ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-36" />
-          <Skeleton className="h-36" />
-          <Skeleton className="h-36" />
+          <Skeleton className="h-32" />
+          <Skeleton className="h-32" />
+          <Skeleton className="h-32" />
         </div>
+      ) : activeRun ? (
+        <>
+          <KpiScorecardGrid />
+          <Suspense fallback={<Skeleton className="h-60" />}>
+            <BudgetAndChannelCharts />
+          </Suspense>
+          <SixAgentGrid />
+          <CampaignBriefForm />
+          <ExecutionTimelineCard />
+        </>
       ) : (
         <>
           <CampaignBriefForm />
           <SixAgentGrid />
           <KpiScorecardGrid />
-          <Suspense fallback={<Skeleton className="h-80" />}>
-            <BudgetAndChannelCharts />
-          </Suspense>
-          <ExecutionTimelineCard />
         </>
       )}
     </div>

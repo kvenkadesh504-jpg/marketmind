@@ -125,30 +125,30 @@ export function CampaignsPage() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card padding="sm" className="border-t-2 border-t-violet">
-              <span className="text-xs text-text-secondary">Campaign Status</span>
-              <p className="mt-2 font-mono text-sm font-semibold text-text-primary">
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            <Card padding="sm">
+              <span className="text-xs font-medium text-text-secondary">Campaign Status</span>
+              <p className="mt-1.5 font-mono text-sm font-semibold text-text-primary">
                 {activeRun.campaign_status}
               </p>
             </Card>
-            <Card padding="sm" className="border-t-2 border-t-teal">
-              <span className="text-xs text-text-secondary">Planning Service</span>
-              <div className="mt-2">
+            <Card padding="sm">
+              <span className="text-xs font-medium text-text-secondary">Planning Service</span>
+              <div className="mt-1.5">
                 <Badge variant={plan?.status === 'READY' ? 'teal' : 'warning'} size="md">
                   {plan?.status ?? 'PENDING'}
                 </Badge>
               </div>
             </Card>
-            <Card padding="sm" className="border-t-2 border-t-teal">
-              <span className="text-xs text-text-secondary">Budget Allocated</span>
-              <p className="mt-2 font-mono text-lg font-semibold text-text-primary">
+            <Card padding="sm">
+              <span className="text-xs font-medium text-text-secondary">Budget Allocated</span>
+              <p className="mt-1.5 font-mono text-lg font-semibold text-text-primary">
                 {formatInrCurrency(plan?.total_allocated_inr ?? activeRun.total_budget)}
               </p>
             </Card>
-            <Card padding="sm" className="border-t-2 border-t-amber">
-              <span className="text-xs text-text-secondary">Schedule &amp; Pairs</span>
-              <p className="mt-2 font-mono text-lg font-semibold text-teal">
+            <Card padding="sm">
+              <span className="text-xs font-medium text-text-secondary">Schedule &amp; Pairs</span>
+              <p className="mt-1.5 font-mono text-lg font-semibold text-text-primary">
                 {plan?.schedule_days ?? activeRun.campaign_duration_days}d ·{' '}
                 {plan?.ab_pair_count ?? 0} A/B
               </p>
@@ -196,7 +196,7 @@ export function CampaignsPage() {
                   aria-label="Filter simulated rows by channel"
                   value={channelFilter}
                   onChange={(e) => setChannelFilter(e.target.value)}
-                  className="h-9 rounded-lg border border-deep-blue bg-surface px-3 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-teal"
+                  className="h-9 rounded-lg border border-deep-blue bg-surface pl-3 pr-8 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-teal"
                 >
                   <option value="ALL">All Channels</option>
                   {channels.map((ch) => (

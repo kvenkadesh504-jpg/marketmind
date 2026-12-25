@@ -222,12 +222,7 @@ export function SixAgentGrid() {
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-sm">
-                  Human Approval Checkpoint{' '}
-                  <code className="font-mono text-xs font-normal text-text-secondary">
-                    (POST /api/v1/workflows/{activeRun.run_id}/approval)
-                  </code>
-                </CardTitle>
+                <CardTitle className="text-sm">Human Approval Checkpoint</CardTitle>
                 <CardDescription className="text-xs">
                   Approve to execute downstream LangGraph Campaign Execution &amp; Analytics
                   simulation, or hold/reject to block execution.

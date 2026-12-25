@@ -100,7 +100,7 @@ export function AnalyticsPage() {
           </span>
         }
         title="Analytics & Data Provenance"
-        description="Queries GET /api/v1/workflows/{run_id}/analytics with strict separation between Forecast / Estimated Results (SIMULATED) and Verified Actuals (REAL)."
+        description="Strict separation between modeled forecast estimates and verified live actual results."
         actions={
           <div className="flex items-center gap-2">
             <Button

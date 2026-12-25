@@ -176,7 +176,7 @@ export function ReportsHistoryPage() {
           </span>
         }
         title="Reports & History"
-        description="Executive Campaign Intelligence Report from SQLite alongside searchable, filterable workflow execution history."
+        description="Executive campaign intelligence report alongside searchable, filterable run history."
         actions={
           <Button
             variant="secondary"
@@ -268,18 +268,18 @@ export function ReportsHistoryPage() {
               aria-label="Filter runs by workflow status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 rounded-lg border border-deep-blue bg-surface px-3 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-teal"
+              className="h-9 rounded-lg border border-deep-blue bg-surface pl-3 pr-8 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-teal"
             >
               <option value="ALL">All Statuses</option>
-              <option value="COMPLETED">COMPLETED</option>
-              <option value="AWAITING_HUMAN_APPROVAL">AWAITING_HUMAN_APPROVAL</option>
-              <option value="FAILED">FAILED</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="AWAITING_HUMAN_APPROVAL">Awaiting Approval</option>
+              <option value="FAILED">Failed</option>
             </select>
           </div>
         </div>
 
         <DataTable
-          caption="SQLite workflow run history"
+          caption="Workflow run history"
           columns={runColumns}
           data={filteredRuns}
           getRowKey={(r) => r.run_id}

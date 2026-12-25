@@ -68,7 +68,7 @@ export function IntegrationsPage() {
           </span>
         }
         title="Integration Center"
-        description="Live backend integration flags fetched from GET /api/v1/health. API credentials remain exclusively on the server and are never exposed here."
+        description="Live backend service and provider readiness flags. Credentials remain strictly server-side."
         badge={
           <Badge variant="teal" size="md">
             Zero Client Secrets

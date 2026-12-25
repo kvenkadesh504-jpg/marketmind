@@ -34,7 +34,7 @@ export function BudgetAndChannelCharts() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="h-72 w-full min-w-0">
+          <div className="h-60 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={channelSplit}
@@ -59,7 +59,7 @@ export function BudgetAndChannelCharts() {
                   dataKey="budget_inr"
                   name="Proposed Budget"
                   fill={CHART_THEME.colors.primary}
-                  radius={[0, 6, 6, 0]}
+                  radius={[0, 3, 3, 0]}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -79,11 +79,11 @@ export function BudgetAndChannelCharts() {
         </CardHeader>
         <CardContent>
           {simulatedRows.length === 0 ? (
-            <div className="flex h-72 items-center justify-center rounded-lg border border-deep-blue bg-navy px-4 text-center text-sm text-text-secondary">
+            <div className="flex h-60 items-center justify-center rounded-lg border border-deep-blue bg-navy px-4 text-center text-sm text-text-secondary">
               Simulated channel metrics will appear here once Human Approval is set to APPROVED.
             </div>
           ) : (
-            <div className="h-72 w-full min-w-0">
+            <div className="h-60 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={simulatedRows} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
                   <CartesianGrid stroke={CHART_THEME.colors.grid} strokeDasharray="3 3" />
@@ -106,13 +106,13 @@ export function BudgetAndChannelCharts() {
                     dataKey="registrations"
                     name="Simulated Registrations"
                     fill={CHART_THEME.colors.secondary}
-                    radius={[6, 6, 0, 0]}
+                    radius={[3, 3, 0, 0]}
                   />
                   <Bar
                     dataKey="leads"
                     name="Simulated Leads"
                     fill={CHART_THEME.colors.primary}
-                    radius={[6, 6, 0, 0]}
+                    radius={[3, 3, 0, 0]}
                   />
                 </BarChart>
               </ResponsiveContainer>

@@ -105,30 +105,46 @@ export function AppShell({ children }: { children: ReactNode }) {
     });
   };
 
-  const renderSidebar = (isCompact: boolean) => (
-    <div className="flex h-full flex-col justify-between gap-5 p-3">
-      <div className="flex flex-col gap-5">
-        <div className={cn('flex items-center gap-3 pt-1', isCompact ? 'justify-center' : 'px-2')}>
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] border border-cobalt bg-cobalt text-[var(--mm-primary-fg)]">
-            <Layers className="h-4.5 w-4.5" aria-hidden="true" />
-          </div>
-          {!isCompact && (
-            <div className="min-w-0">
-              <p className="font-display truncate text-base font-medium tracking-tight text-text-primary">
-                MarketMind AI
-              </p>
-              <p className="truncate font-mono text-[10px] uppercase tracking-[0.1em] text-text-muted">
-                Neo-Luxury Intel
-              </p>
+  const renderSidebar = (isCompact: boolean, onCloseMobile?: () => void) => (
+    <div className="flex h-full flex-col justify-between gap-3 p-3">
+      <div className="flex flex-col gap-3.5">
+        <div
+          className={cn(
+            'flex items-center gap-2.5',
+            isCompact ? 'justify-center' : 'justify-between px-2',
+          )}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[3px] border border-cobalt bg-cobalt text-[var(--mm-primary-fg)]">
+              <Layers className="h-4 w-4" aria-hidden="true" />
             </div>
+            {!isCompact && (
+              <div className="min-w-0">
+                <p className="font-display truncate text-base font-medium leading-tight tracking-tight text-text-primary">
+                  MarketMind AI
+                </p>
+                <p className="truncate text-[11px] text-text-muted">Marketing Intelligence</p>
+              </div>
+            )}
+          </div>
+          {onCloseMobile && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onCloseMobile}
+              aria-label="Close navigation"
+              className="shrink-0"
+            >
+              <X className="h-4 w-4" />
+            </Button>
           )}
         </div>
 
-        <nav aria-label="Primary navigation" className="flex flex-col gap-4">
+        <nav aria-label="Primary navigation" className="flex flex-col gap-3">
           {NAV_GROUPS.map((group) => (
-            <div key={group.label} className="flex flex-col gap-1">
+            <div key={group.label} className="flex flex-col gap-0.5">
               {!isCompact && (
-                <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                <p className="px-2.5 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-text-muted">
                   {group.label}
                 </p>
               )}
@@ -143,15 +159,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                     onClick={() => setMobileNavOpen(false)}
                     className={({ isActive }) =>
                       cn(
-                        'flex items-center rounded-[3px] py-2 text-sm font-medium transition-colors duration-150',
-                        isCompact ? 'justify-center px-2' : 'gap-2.5 px-3',
+                        'flex items-center rounded-[3px] py-1.5 text-[13px] font-medium transition-colors duration-150',
+                        isCompact ? 'justify-center px-2' : 'gap-2.5 px-2.5',
                         isActive
                           ? 'border border-deep-blue border-l-2 border-l-cobalt bg-surface text-text-primary'
                           : 'border border-transparent text-text-secondary hover:bg-surface/70 hover:text-text-primary',
                       )
                     }
                   >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     {!isCompact && <span className="truncate">{item.label}</span>}
                   </NavLink>
                 );
@@ -161,49 +177,42 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         {!isCompact && (
-          <div className="rounded-xl border border-deep-blue bg-surface p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Sample Profile
+          <div className="rounded-[4px] border border-deep-blue bg-surface px-3 py-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-text-muted">
+              Workspace Profile
             </p>
-            <p className="mt-1 text-sm font-semibold text-text-primary">
+            <p className="mt-0.5 text-[13px] font-semibold text-text-primary">
               {defaultProfile?.default_input.business_name ?? 'CodeUp Academy'}
             </p>
-            <p className="mt-0.5 text-xs text-text-secondary">
+            <p className="text-[11px] text-text-secondary">
               {defaultProfile?.default_input.location ?? 'Coimbatore, Tamil Nadu'}
             </p>
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              <Badge variant="teal">
-                {formatInrCurrency(defaultProfile?.default_input.total_budget ?? 10000)}
-              </Badge>
-              <Badge variant="violet">
-                {defaultProfile?.default_input.target_registrations ?? 200} target
-              </Badge>
-            </div>
+            <p className="mt-1.5 font-mono text-[11px] text-text-muted">
+              {formatInrCurrency(defaultProfile?.default_input.total_budget ?? 10000)} ·{' '}
+              {defaultProfile?.default_input.target_registrations ?? 200} target
+            </p>
           </div>
         )}
       </div>
 
       <div className="flex flex-col gap-2">
         {!isCompact && (
-          <div className="rounded-xl border border-deep-blue bg-surface p-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-teal" aria-hidden="true" />
-              <span>System Status</span>
+          <div className="rounded-[4px] border border-deep-blue bg-surface px-3 py-2">
+            <div className="flex items-center justify-between text-[11px] text-text-secondary">
+              <span className="inline-flex items-center gap-1.5 font-medium text-text-primary">
+                <ShieldCheck className="h-3 w-3 shrink-0 text-emerald" aria-hidden="true" />
+                System
+              </span>
+              <StatusIndicator
+                status={health?.status === 'ok' ? 'active' : 'error'}
+                label={health?.status === 'ok' ? 'Online' : 'Offline'}
+              />
             </div>
-            <div className="mt-2 flex flex-col gap-1.5 text-xs text-text-secondary">
-              <div className="flex items-center justify-between">
-                <span>FastAPI</span>
-                <StatusIndicator
-                  status={health?.status === 'ok' ? 'active' : 'error'}
-                  label={health?.status === 'ok' ? 'Online' : 'Offline'}
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <span>SQLite</span>
-                <span className="font-mono text-text-primary">
-                  {health?.database_connected ? 'Ready' : 'Down'}
-                </span>
-              </div>
+            <div className="mt-1 flex items-center justify-between text-[11px] text-text-muted">
+              <span>Database</span>
+              <span className="font-mono text-text-secondary">
+                {health?.database_connected ? 'SQLite Ready' : 'Unavailable'}
+              </span>
             </div>
           </div>
         )}
@@ -248,17 +257,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-hidden="true"
           />
           <aside className="relative z-10 w-72 overflow-y-auto border-r border-deep-blue bg-navy">
-            <div className="flex justify-end p-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setMobileNavOpen(false)}
-                aria-label="Close navigation"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-            {renderSidebar(false)}
+            {renderSidebar(false, () => setMobileNavOpen(false))}
           </aside>
         </div>
       )}

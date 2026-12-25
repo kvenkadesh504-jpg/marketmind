@@ -227,7 +227,7 @@ export function WorkflowPage() {
           </span>
         }
         title="Interactive Agent Workflow"
-        description="Live LangGraph state pipeline connecting all six specialized AI agents, the Campaign Planning Service, Brand Guard, and Human Approval checkpoint using actual backend execution_trace records."
+        description="Inspect each stage, execution timing, and structured output from the active run."
         badge={
           activeRun ? (
             <Badge

@@ -156,22 +156,22 @@ export function ContentStudioPage() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Card padding="sm" className="border-t-2 border-t-teal">
-              <span className="text-xs text-text-secondary">Passed Variants</span>
-              <p className="mt-2 font-mono text-2xl font-semibold text-teal">
+          <div className="grid gap-3.5 sm:grid-cols-3">
+            <Card padding="sm">
+              <span className="text-xs font-medium text-text-secondary">Passed Variants</span>
+              <p className="mt-1.5 font-mono text-2xl font-semibold text-text-primary">
                 {guard?.passed_count ?? 0}
               </p>
             </Card>
-            <Card padding="sm" className="border-t-2 border-t-amber">
-              <span className="text-xs text-text-secondary">Review Required</span>
-              <p className="mt-2 font-mono text-2xl font-semibold text-amber">
+            <Card padding="sm">
+              <span className="text-xs font-medium text-text-secondary">Review Required</span>
+              <p className="mt-1.5 font-mono text-2xl font-semibold text-[var(--mm-amber-text)]">
                 {guard?.review_count ?? 0}
               </p>
             </Card>
-            <Card padding="sm" className="border-t-2 border-t-rose">
-              <span className="text-xs text-text-secondary">Rejected (Hard Block)</span>
-              <p className="mt-2 font-mono text-2xl font-semibold text-rose">
+            <Card padding="sm">
+              <span className="text-xs font-medium text-text-secondary">Rejected (Hard Block)</span>
+              <p className="mt-1.5 font-mono text-2xl font-semibold text-[var(--mm-rose-text)]">
                 {guard?.rejected_count ?? 0}
               </p>
             </Card>
@@ -202,7 +202,7 @@ export function ContentStudioPage() {
                     aria-label="Filter variants by Brand Guard status"
                     value={guardFilter}
                     onChange={(e) => setGuardFilter(e.target.value)}
-                    className="h-9 rounded-lg border border-deep-blue bg-navy px-3 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-teal"
+                    className="h-9 rounded-lg border border-deep-blue bg-navy pl-3 pr-8 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-teal"
                   >
                     <option value="ALL">All Decisions</option>
                     <option value="PASS">PASS</option>

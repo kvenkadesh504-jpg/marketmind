@@ -80,13 +80,10 @@ export function CampaignBriefForm() {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle>Campaign Brief &amp; LangGraph Orchestration</CardTitle>
+            <CardTitle>Campaign Brief</CardTitle>
             <CardDescription>
-              Pre-populated from FastAPI{' '}
-              <code className="font-mono text-text-primary">/api/v1/business-profile/default</code>.
-              Submitting triggers{' '}
-              <code className="font-mono text-text-primary">POST /api/v1/workflows/run</code> and
-              persists to SQLite.
+              Configure business details, budget, schedule, and approval mode to run the six-agent
+              workflow.
             </CardDescription>
           </div>
           <Badge variant="violet">Sample Business Profile</Badge>
@@ -108,18 +105,22 @@ export function CampaignBriefForm() {
               value={formState.location}
               onChange={(e) => updateField('location', e.target.value)}
             />
-            <Input
-              label="Courses / product offer"
-              required
-              value={formState.product_or_offer}
-              onChange={(e) => updateField('product_or_offer', e.target.value)}
-            />
-            <Input
-              label="Target audience"
-              required
-              value={formState.target_audience}
-              onChange={(e) => updateField('target_audience', e.target.value)}
-            />
+            <div className="md:col-span-2">
+              <Input
+                label="Courses / product offer"
+                required
+                value={formState.product_or_offer}
+                onChange={(e) => updateField('product_or_offer', e.target.value)}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <Input
+                label="Target audience"
+                required
+                value={formState.target_audience}
+                onChange={(e) => updateField('target_audience', e.target.value)}
+              />
+            </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
