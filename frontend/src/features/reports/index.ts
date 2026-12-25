@@ -1,2 +1,2 @@
-// Handoff reports, Brand Guard audit & executive export module — scheduled for Step 3+.
+export { ReportsHistoryPage } from './ReportsHistoryPage';
 export const REPORTS_ROUTE = '/reports' as const;

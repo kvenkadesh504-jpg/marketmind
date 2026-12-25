@@ -243,6 +243,44 @@ def test_benchmark_ads_and_consent_rules(tmp_path: Path) -> None:
     assert "one registration per unique email" in rules["deduplication_rule"].lower()
 
 
+def test_sqlite_save_workflow_run_persists_actual_trace_statuses(tmp_path: Path) -> None:
+    from app.database.db import save_workflow_run
+
+    db_file = tmp_path / "trace_status.db"
+    state = {
+        "business_name": "CodeUp Academy",
+        "campaign_goal": "Test failure logging",
+        "total_budget": 10000.0,
+        "campaign_duration_days": 30,
+        "approval_status": "PENDING",
+        "workflow_status": "FAILED",
+        "campaign_status": "PAUSED_PENDING",
+        "research_output": {"summary": "ok"},
+        "customer_output": {},
+        "strategy_output": {},
+        "content_output": {},
+        "execution_output": {},
+        "analytics_output": {},
+        "execution_trace": [
+            {"stage": "Market Research Agent", "status": "COMPLETED", "timestamp": "2026-12-25T00:00:00+00:00"},
+            {"stage": "Customer Intelligence Agent", "status": "FAILED", "timestamp": "2026-12-25T00:00:01+00:00"},
+            {"stage": "Marketing Strategy Agent", "status": "FAILED", "timestamp": "2026-12-25T00:00:02+00:00"},
+            {"stage": "Campaign Execution Agent", "status": "FAILED", "timestamp": "2026-12-25T00:00:03+00:00"},
+        ],
+        "errors": ["Customer Intelligence Agent failed: simulated error"],
+    }
+
+    save_workflow_run("run_trace_bug_check", state, db_path=db_file)
+    rows = {r["agent_id"]: r["status"] for r in list_agent_outputs("run_trace_bug_check", db_path=db_file)}
+
+    assert rows["market_research_agent"] == "COMPLETED"
+    assert rows["customer_intelligence_agent"] == "FAILED"
+    assert rows["marketing_strategy_agent"] == "FAILED"
+    assert rows["creative_content_agent"] == "SKIPPED"
+    assert rows["campaign_execution_agent"] == "FAILED"
+    assert rows["analytics_optimization_agent"] == "SKIPPED"
+
+
 def test_streamlit_command_center_imports_shared_backend_and_runs(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

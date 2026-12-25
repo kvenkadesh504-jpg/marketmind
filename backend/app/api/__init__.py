@@ -1,1 +1,5 @@
-"""API layer placeholder for Day 2 Phase 2 FastAPI endpoint migration."""
+"""API package exports."""
+
+from app.api.v1.router import api_v1_router
+
+__all__ = ["api_v1_router"]

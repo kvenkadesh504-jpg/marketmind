@@ -14,12 +14,14 @@ SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
 
 def get_connection(db_path: Path | None = None) -> sqlite3.Connection:
-    """Create a SQLite connection with row factory and foreign keys enabled."""
+    """Create a SQLite connection with WAL mode, busy timeout, and foreign keys enabled."""
     target_path = db_path or get_settings().database_path
     target_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(target_path))
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA journal_mode = WAL;")
+    conn.execute("PRAGMA busy_timeout = 5000;")
     return conn
 
 
@@ -32,6 +34,28 @@ def init_db(db_path: Path | None = None) -> Path:
     return target_path
 
 
+def _resolve_agent_status(
+    agent_name: str,
+    trace_status_by_stage: dict[str, str],
+    output: dict[str, Any],
+    *,
+    is_execution_agent: bool = False,
+    campaign_status: str = "PENDING",
+) -> str:
+    """Resolve persisted agent status from the actual execution_trace rather than hardcoding COMPLETED."""
+    trace_status = trace_status_by_stage.get(agent_name)
+    if trace_status is not None:
+        if trace_status == "FAILED":
+            return "FAILED"
+        if is_execution_agent and trace_status == "COMPLETED":
+            return campaign_status or "COMPLETED"
+        return trace_status
+
+    if is_execution_agent:
+        return campaign_status or "SKIPPED"
+    return "COMPLETED" if output else "SKIPPED"
+
+
 def save_workflow_run(
     run_id: str,
     state: dict[str, Any],
@@ -41,24 +65,70 @@ def save_workflow_run(
     target_path = init_db(db_path)
     created_at = datetime.now(timezone.utc).isoformat()
 
+    trace_status_by_stage: dict[str, str] = {}
+    for entry in state.get("execution_trace") or []:
+        stage = entry.get("stage")
+        status = entry.get("status")
+        if stage and status:
+            trace_status_by_stage[str(stage)] = str(status)
+
+    campaign_status = str(state.get("campaign_status", "PENDING"))
+
+    research_out = state.get("research_output") or {}
+    customer_out = state.get("customer_output") or {}
+    strategy_out = state.get("strategy_output") or {}
+    content_out = state.get("content_output") or {}
+    execution_out = state.get("execution_output") or {}
+    analytics_out = state.get("analytics_output") or {}
+
     agent_records: list[tuple[int, str, str, str, dict[str, Any]]] = [
-        (1, "market_research_agent", "Market Research Agent", "COMPLETED", state.get("research_output") or {}),
-        (2, "customer_intelligence_agent", "Customer Intelligence Agent", "COMPLETED", state.get("customer_output") or {}),
-        (3, "marketing_strategy_agent", "Marketing Strategy Agent", "COMPLETED", state.get("strategy_output") or {}),
-        (4, "creative_content_agent", "Creative Content Agent", "COMPLETED", state.get("content_output") or {}),
+        (
+            1,
+            "market_research_agent",
+            "Market Research Agent",
+            _resolve_agent_status("Market Research Agent", trace_status_by_stage, research_out),
+            research_out,
+        ),
+        (
+            2,
+            "customer_intelligence_agent",
+            "Customer Intelligence Agent",
+            _resolve_agent_status("Customer Intelligence Agent", trace_status_by_stage, customer_out),
+            customer_out,
+        ),
+        (
+            3,
+            "marketing_strategy_agent",
+            "Marketing Strategy Agent",
+            _resolve_agent_status("Marketing Strategy Agent", trace_status_by_stage, strategy_out),
+            strategy_out,
+        ),
+        (
+            4,
+            "creative_content_agent",
+            "Creative Content Agent",
+            _resolve_agent_status("Creative Content Agent", trace_status_by_stage, content_out),
+            content_out,
+        ),
         (
             5,
             "campaign_execution_agent",
             "Campaign Execution Agent",
-            str(state.get("campaign_status", "PENDING")),
-            state.get("execution_output") or {},
+            _resolve_agent_status(
+                "Campaign Execution Agent",
+                trace_status_by_stage,
+                execution_out,
+                is_execution_agent=True,
+                campaign_status=campaign_status,
+            ),
+            execution_out,
         ),
         (
             6,
             "analytics_optimization_agent",
             "Analytics & Optimization Agent",
-            "COMPLETED" if state.get("analytics_output") else "SKIPPED",
-            state.get("analytics_output") or {},
+            _resolve_agent_status("Analytics & Optimization Agent", trace_status_by_stage, analytics_out),
+            analytics_out,
         ),
     ]
 

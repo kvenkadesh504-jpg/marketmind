@@ -1,2 +1,2 @@
-// Main AI Agent Command Center dashboard module — scheduled for Step 3+.
+export { CommandCenterPage } from './CommandCenterPage';
 export const DASHBOARD_ROUTE = '/' as const;

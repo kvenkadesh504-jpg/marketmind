@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from app.models.schemas import BusinessGoalInput
 from app.orchestration.state import MarketingWorkflowState
+from app.services.llm_gateway import sanitize_secret_text
 
 
 def create_initial_state(goal_input: BusinessGoalInput, run_id: str | None = None) -> MarketingWorkflowState:
@@ -41,6 +42,9 @@ def create_initial_state(goal_input: BusinessGoalInput, run_id: str | None = Non
         feedback_to_strategy="",
         final_report={},
         approval_status=goal_input.human_approval_decision,
+        approval_feedback_note="",
+        review_reasons=[],
+        review_override_acknowledged=False,
         workflow_status="RUNNING",
         execution_trace=[],
         errors=[],
@@ -69,7 +73,7 @@ def execute_node_safely(
         updates["execution_trace"] = trace
         return updates
     except Exception as exc:  # noqa: BLE001
-        message = f"{stage_name} failed: {exc}"
+        message = sanitize_secret_text(f"{stage_name} failed: {exc}")
         errors.append(message)
         trace.append(
             {
@@ -86,8 +90,14 @@ def execute_node_safely(
 
 
 def route_after_human_approval(state: MarketingWorkflowState) -> str:
-    """Conditional edge: only run simulated execution & analytics when Human Approval == APPROVED."""
+    """
+    Conditional edge: only run simulated execution & analytics when Human Approval == APPROVED
+    AND Brand Guard overall_status != REJECT (REJECT is non-overridable).
+    """
     if state.get("errors"):
+        return "final_report"
+    brand_guard_status = str((state.get("brand_guard_output") or {}).get("overall_status", "REVIEW"))
+    if brand_guard_status == "REJECT":
         return "final_report"
     if state.get("approval_status") == "APPROVED":
         return "campaign_execution"

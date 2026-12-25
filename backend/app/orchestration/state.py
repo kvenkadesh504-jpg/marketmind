@@ -38,6 +38,9 @@ class MarketingWorkflowState(TypedDict, total=False):
 
     # Workflow governance & observability
     approval_status: str
+    approval_feedback_note: str
+    review_reasons: list[str]
+    review_override_acknowledged: bool
     workflow_status: str
     execution_trace: list[dict[str, str]]
     errors: list[str]

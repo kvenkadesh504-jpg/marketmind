@@ -1,4 +1,5 @@
 export { cn } from './cn';
+export { APP_ENV } from './env';
 export { formatIndianNumber, formatInrCurrency, formatPercentage } from './formatters';
 export {
   createDefaultSignUpFormState,

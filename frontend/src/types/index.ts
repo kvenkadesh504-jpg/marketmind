@@ -42,3 +42,4 @@ export type {
   FeasibilityAssessment,
   MarketingStrategy,
 } from './strategy';
+export type * from './api';

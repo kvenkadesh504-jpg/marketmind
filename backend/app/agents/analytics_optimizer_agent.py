@@ -1,13 +1,20 @@
-"""Agent 6: Analytics & Optimization Agent (KPI formulas & strategy feedback)."""
+"""Agent 6: Analytics & Optimization Agent (KPI formulas, A/B guardrail & strategy feedback)."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from app.models.schemas import AnalyticsOutput, KpiSummaryItem
+from pydantic import BaseModel
 
+from app.models.schemas import AnalyticsOutput, KpiSummaryItem
+from app.services.llm_gateway import get_llm_gateway
 
 MINIMUM_AB_CONVERSIONS_PER_VARIANT = 30
+
+
+class _OptimizationNarrative(BaseModel):
+    optimization_recommendations: list[str]
+    feedback_to_strategy: str
 
 
 def evaluate_ab_test_result(
@@ -64,6 +71,44 @@ def evaluate_ab_test_result(
     }
 
 
+def _evaluate_ab_from_forecast_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate actual per-variant registrations and visitors from forecast rows."""
+    by_variant: dict[str, dict[str, int]] = {}
+    for row in rows:
+        variant_id = str(row.get("ad_variant") or "").strip()
+        if not variant_id:
+            continue
+        bucket = by_variant.setdefault(variant_id, {"conversions": 0, "visitors": 0})
+        bucket["conversions"] += int(row.get("registrations", 0))
+        bucket["visitors"] += int(row.get("landing_page_visitors", 0))
+
+    # Prefer explicit 01-A / 01-B pair when both are present; otherwise use first two distinct variants.
+    if "01-A" in by_variant and "01-B" in by_variant:
+        variant_a, variant_b = "01-A", "01-B"
+    else:
+        variant_ids = sorted(by_variant.keys())
+        if len(variant_ids) < 2:
+            return {
+                "pair_id": "AB-01",
+                "has_sufficient_data": False,
+                "winner": None,
+                "assessment": (
+                    "Single-variable test AB-01: winner NOT declared yet "
+                    f"(requires both A and B variant rows with >= {MINIMUM_AB_CONVERSIONS_PER_VARIANT} "
+                    f"conversions each; observed variants={variant_ids or 'none'})."
+                ),
+            }
+        variant_a, variant_b = variant_ids[0], variant_ids[1]
+
+    return evaluate_ab_test_result(
+        pair_id="AB-01",
+        variant_a=variant_a,
+        variant_b=variant_b,
+        conversions_a=by_variant[variant_a]["conversions"],
+        conversions_b=by_variant[variant_b]["conversions"],
+        visitors_a=by_variant[variant_a]["visitors"],
+        visitors_b=by_variant[variant_b]["visitors"],
+    )
 def separate_forecast_and_actual_rows(
     rows: list[dict[str, Any]],
 ) -> dict[str, list[dict[str, Any]]]:
@@ -78,11 +123,8 @@ def separate_forecast_and_actual_rows(
 
 def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
     """
-    Compute transparent KPIs with numerator, denominator, formula, and reporting period.
-    Enforces:
-    - Forecast (SIMULATED) and Verified Actual (REAL) rows are strictly separated.
-    - ROAS is unset until verified revenue data exists.
-    - Never declare an A/B winner without sufficient data.
+    Compute deterministic KPIs with numerator, denominator, formula, and reporting period,
+    then optionally synthesize advisory narrative via centralized LLMGateway.
     """
     execution_output = state.get("execution_output") or {}
     raw_rows = execution_output.get("simulated_rows", [])
@@ -171,30 +213,39 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
         ),
     ]
 
-    recommendations = [
-        (
-            f"Projected Registrations reached {registrations} vs. target {target_registrations} on "
-            f"₹{total_budget:,.0f}; prioritize campus community and low-CPC local channels to lower CPL."
+    ab_evaluation = _evaluate_ab_from_forecast_rows(rows)
+
+    def _offline_narrative() -> _OptimizationNarrative:
+        recommendations = [
+            (
+                f"Projected Registrations reached {registrations} vs. target {target_registrations} on "
+                f"₹{total_budget:,.0f}; prioritize campus community and low-CPC local channels to lower CPL."
+            ),
+            "Hold A/B test winner declaration until each variant achieves sufficient sample conversions.",
+            "Keep Forecast / Estimated Results strictly separated from Verified Actuals.",
+        ]
+        feedback = (
+            f"Forecast / Estimated Results feedback to Strategy: Estimated CPL is ₹{cpl:,.2f} (target ₹50.00). "
+            "Shift marginal budget toward Campus Community & Consented Email while tightening Search keyword intent."
+            if cpl is not None
+            else "Forecast / Estimated Results feedback to Strategy: Insufficient estimated clicks to compute CPL."
+        )
+        return _OptimizationNarrative(
+            optimization_recommendations=recommendations,
+            feedback_to_strategy=feedback,
+        )
+
+    narrative_result = get_llm_gateway().generate_structured(
+        system_instruction=(
+            "You are the Analytics & Optimization Agent. Provide concise optimization recommendations "
+            "based ONLY on the computed forecast metrics. Never invent ROAS or declare an A/B winner."
         ),
-        "Hold A/B test winner declaration until each variant achieves sufficient sample conversions.",
-        "Keep Forecast / Estimated Results strictly separated from Verified Actuals.",
-    ]
-
-    feedback = (
-        f"Forecast / Estimated Results feedback to Strategy: Estimated CPL is ₹{cpl:,.2f} (target ₹50.00). "
-        "Shift marginal budget toward Campus Community & Consented Email while tightening Search keyword intent."
-        if cpl is not None
-        else "Forecast / Estimated Results feedback to Strategy: Insufficient estimated clicks to compute CPL."
-    )
-
-    ab_evaluation = evaluate_ab_test_result(
-        pair_id="AB-01",
-        variant_a="01-A",
-        variant_b="01-B",
-        conversions_a=min(registrations, 12),
-        conversions_b=max(0, registrations - min(registrations, 12)),
-        visitors_a=max(1, visitors // 2),
-        visitors_b=max(1, visitors - (visitors // 2)),
+        prompt=(
+            f"Period: {reporting_period}\nRegistrations: {registrations}/{target_registrations}\n"
+            f"CPL: {cpl}\nA/B status: {ab_evaluation['assessment']}"
+        ),
+        schema=_OptimizationNarrative,
+        offline_builder=_offline_narrative,
     )
 
     output = AnalyticsOutput(
@@ -204,7 +255,7 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
         actual_rows_count=len(actual_rows),
         kpis=kpis,
         ab_test_assessment=str(ab_evaluation["assessment"]),
-        optimization_recommendations=recommendations,
-        feedback_to_strategy=feedback,
+        optimization_recommendations=narrative_result.data.optimization_recommendations,
+        feedback_to_strategy=narrative_result.data.feedback_to_strategy,
     )
     return output.model_dump()

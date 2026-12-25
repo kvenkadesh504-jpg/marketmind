@@ -1,0 +1,67 @@
+import type {
+  ApiFinalMarketingReport,
+  ApprovalActionRequest,
+  BusinessGoalInputPayload,
+  BusinessProfileDefaultResponse,
+  HealthResponse,
+  WorkflowAnalyticsResponse,
+  WorkflowRunDetailResponse,
+  WorkflowRunListResponse,
+} from '@/types/api';
+import { apiRequest } from './httpClient';
+
+export const marketmindApi = {
+  getHealth(signal?: AbortSignal): Promise<HealthResponse> {
+    return apiRequest<HealthResponse>('/health', { signal });
+  },
+
+  getDefaultBusinessProfile(signal?: AbortSignal): Promise<BusinessProfileDefaultResponse> {
+    return apiRequest<BusinessProfileDefaultResponse>('/business-profile/default', { signal });
+  },
+
+  runWorkflow(payload: BusinessGoalInputPayload): Promise<WorkflowRunDetailResponse> {
+    return apiRequest<WorkflowRunDetailResponse>('/workflows/run', {
+      method: 'POST',
+      body: payload,
+      timeoutMs: 45000,
+    });
+  },
+
+  listWorkflowRuns(limit = 20, signal?: AbortSignal): Promise<WorkflowRunListResponse> {
+    return apiRequest<WorkflowRunListResponse>(`/workflows?limit=${limit}`, { signal });
+  },
+
+  getWorkflowRun(runId: string, signal?: AbortSignal): Promise<WorkflowRunDetailResponse> {
+    return apiRequest<WorkflowRunDetailResponse>(`/workflows/${encodeURIComponent(runId)}`, {
+      signal,
+    });
+  },
+
+  submitApproval(runId: string, body: ApprovalActionRequest): Promise<WorkflowRunDetailResponse> {
+    return apiRequest<WorkflowRunDetailResponse>(
+      `/workflows/${encodeURIComponent(runId)}/approval`,
+      {
+        method: 'POST',
+        body,
+        timeoutMs: 30000,
+      },
+    );
+  },
+
+  getWorkflowAnalytics(
+    runId: string,
+    dataStatus: 'SIMULATED' | 'REAL' = 'SIMULATED',
+    signal?: AbortSignal,
+  ): Promise<WorkflowAnalyticsResponse> {
+    return apiRequest<WorkflowAnalyticsResponse>(
+      `/workflows/${encodeURIComponent(runId)}/analytics?data_status=${dataStatus}`,
+      { signal },
+    );
+  },
+
+  getWorkflowReport(runId: string, signal?: AbortSignal): Promise<ApiFinalMarketingReport> {
+    return apiRequest<ApiFinalMarketingReport>(`/workflows/${encodeURIComponent(runId)}/report`, {
+      signal,
+    });
+  },
+};

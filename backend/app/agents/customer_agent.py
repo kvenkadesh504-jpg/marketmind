@@ -1,33 +1,66 @@
-"""Agent 2: Customer Intelligence Agent (Day 1 dummy structured output)."""
+"""Agent 2: Customer Intelligence Agent."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from app.data.demo_data import CODEUP_PERSONAS
-from app.models.schemas import CustomerOutput
+from app.models.schemas import CustomerOutput, RetrievedSourceItem
+from app.rag import format_retrieved_context, get_brand_knowledge_store
+from app.services.llm_gateway import get_llm_gateway
 
 
 def run_customer_agent(state: dict[str, Any]) -> dict[str, Any]:
-    """Synthesize customer personas and barriers from shared state & M1 hypotheses (DEMO DATA)."""
+    """Synthesize customer personas and barriers via RAG + LLMGateway."""
     target_audience = str(state.get("target_audience", "College students and fresh graduates"))
+    product = str(state.get("product_or_offer", "Python, Java and Web Development courses"))
 
-    output = CustomerOutput(
-        data_label="Sample Business Profile",
-        priority_segment=(
-            f"Sample Business Profile: College students (18–22) & fresh graduates (21–25) within '{target_audience}' "
-            "seeking structured, beginner-friendly practical coding skills."
-        ),
-        personas=CODEUP_PERSONAS,
-        objections=[
-            "Limited project experience and uncertainty about where to begin.",
-            "Programming concepts feeling intimidating or overly theoretical at first.",
-            "Skepticism toward aggressive job/placement promises.",
-        ],
-        messaging_guidelines=[
-            "Lead with beginner reassurance and step-by-step fundamentals.",
-            "Highlight free introductory session as a zero-risk first step.",
-            "Avoid shaming learners or making unsupported career guarantees.",
-        ],
+    retrieval = get_brand_knowledge_store().retrieve(
+        f"brand voice beginner learners prohibited claims for {target_audience}",
+        top_k=3,
+        categories=("brand_voice", "prohibited_claims"),
     )
-    return output.model_dump()
+    retrieved_context = format_retrieved_context(retrieval)
+    retrieved_sources = [
+        RetrievedSourceItem(**chunk.to_source_metadata()) for chunk in retrieval.results
+    ]
+
+    def _offline_output() -> CustomerOutput:
+        return CustomerOutput(
+            data_label="Sample Business Profile",
+            priority_segment=(
+                f"Sample Business Profile: College students (18–22) & fresh graduates (21–25) within '{target_audience}' "
+                "seeking structured, beginner-friendly practical coding skills."
+            ),
+            personas=CODEUP_PERSONAS,
+            objections=[
+                "Limited project experience and uncertainty about where to begin.",
+                "Programming concepts feeling intimidating or overly theoretical at first.",
+                "Skepticism toward aggressive job/placement promises.",
+            ],
+            messaging_guidelines=[
+                "Lead with beginner reassurance and step-by-step fundamentals.",
+                "Highlight free introductory session as a zero-risk first step.",
+                "Avoid shaming learners or making unsupported career guarantees.",
+            ],
+            retrieved_sources=retrieved_sources,
+        )
+
+    result = get_llm_gateway().generate_structured(
+        system_instruction=(
+            "You are the Customer Intelligence Agent for MarketMind AI. Synthesize learner personas, "
+            "barriers, and encouraging messaging guidelines without job or salary guarantees. "
+            "Keep data_label='Sample Business Profile'."
+        ),
+        prompt=(
+            f"Target audience: {target_audience}\nOffer: {product}\n"
+            "Synthesize personas (College student, Fresh graduate, Coding beginner), objections, and messaging guidelines."
+        ),
+        schema=CustomerOutput,
+        offline_builder=_offline_output,
+        retrieved_context=retrieved_context,
+    )
+    output_dict = result.data.model_dump()
+    # Always overwrite with authoritative server-side RAG provenance (never trust LLM-emitted sources).
+    output_dict["retrieved_sources"] = [src.model_dump() for src in retrieved_sources]
+    return output_dict

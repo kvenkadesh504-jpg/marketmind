@@ -67,6 +67,25 @@ class PersonaProfile(BaseModel):
     validation_status: Literal["HYPOTHESIS", "VALIDATED"] = "HYPOTHESIS"
 
 
+class RetrievedSourceItem(BaseModel):
+    chunk_id: str
+    doc_id: str
+    category: str
+    title: str
+    source: str
+    section: str
+    owner: str
+    is_approved_claim: bool
+    score: float
+    retrieval_mode: Literal["chroma", "offline"]
+
+
+class CalendarPhaseItem(BaseModel):
+    days: str
+    focus: str
+    content: str
+
+
 class CustomerOutput(BaseModel):
     agent_name: str = "Customer Intelligence Agent"
     data_label: DataLabel = "Sample Business Profile"
@@ -74,6 +93,7 @@ class CustomerOutput(BaseModel):
     personas: list[PersonaProfile]
     objections: list[str]
     messaging_guidelines: list[str]
+    retrieved_sources: list[RetrievedSourceItem] = Field(default_factory=list)
 
 
 class ChannelSplitItem(BaseModel):
@@ -88,8 +108,9 @@ class StrategyOutput(BaseModel):
     data_label: DataLabel = "Sample Business Profile"
     positioning_statement: str
     channel_split: list[ChannelSplitItem]
-    calendar_phases: list[dict[str, str]]
+    calendar_phases: list[CalendarPhaseItem]
     feasibility_warning: str
+    retrieved_sources: list[RetrievedSourceItem] = Field(default_factory=list)
 
 
 class ContentVariant(BaseModel):
@@ -111,6 +132,7 @@ class ContentOutput(BaseModel):
     brand_tone_applied: str
     variants: list[ContentVariant]
     ab_test_rule_note: str
+    retrieved_sources: list[RetrievedSourceItem] = Field(default_factory=list)
 
 
 class BrandGuardCheckItem(BaseModel):
@@ -190,3 +212,93 @@ class FinalMarketingReport(BaseModel):
     kpis: list[KpiSummaryItem]
     recommendations: list[str]
     disclaimer: str
+
+
+class ProviderStatusResponse(BaseModel):
+    gemini_configured: bool
+    groq_configured: bool
+
+
+class HealthResponse(BaseModel):
+    status: Literal["ok"]
+    app_name: str
+    app_env: str
+    database_connected: bool
+    providers: ProviderStatusResponse
+
+
+class AgentMetadataItem(BaseModel):
+    order: int
+    id: str
+    name: str
+    domain: str
+
+
+class BusinessProfileDefaultResponse(BaseModel):
+    data_label: DataLabel = "Sample Business Profile"
+    default_input: BusinessGoalInput
+    personas: list[PersonaProfile]
+    competitors: list[CompetitorProfile]
+    benchmark_ads: list[dict[str, str]]
+    approved_ctas: list[str]
+    agents: list[AgentMetadataItem]
+
+
+class ApprovalActionRequest(BaseModel):
+    decision: ApprovalDecision
+    feedback_note: str | None = Field(default=None, max_length=1000)
+
+
+class WorkflowRunSummary(BaseModel):
+    run_id: str
+    created_at: str
+    business_name: str
+    campaign_goal: str
+    total_budget: float
+    campaign_duration_days: int
+    approval_status: ApprovalDecision
+    workflow_status: str
+    data_status: Literal["SIMULATED", "REAL"]
+
+
+class WorkflowRunListResponse(BaseModel):
+    runs: list[WorkflowRunSummary]
+    total: int
+
+
+class WorkflowRunDetailResponse(BaseModel):
+    run_id: str
+    business_name: str
+    location: str
+    campaign_goal: str
+    campaign_duration_days: int
+    total_budget: float
+    target_registrations: int
+    approval_status: ApprovalDecision
+    workflow_status: str
+    campaign_status: str
+    data_status: Literal["SIMULATED", "REAL"] = "SIMULATED"
+    execution_trace: list[dict[str, str]]
+    research_output: dict[str, object]
+    customer_output: dict[str, object]
+    strategy_output: dict[str, object]
+    content_output: dict[str, object]
+    brand_guard_output: dict[str, object]
+    execution_output: dict[str, object]
+    analytics_output: dict[str, object]
+    feedback_to_strategy: str
+    final_report: dict[str, object]
+    errors: list[str]
+
+
+class WorkflowAnalyticsResponse(BaseModel):
+    run_id: str
+    data_status: Literal["SIMULATED", "REAL"]
+    data_label: DataLabel
+    reporting_period: str
+    forecast_rows_count: int
+    actual_rows_count: int
+    kpis: list[KpiSummaryItem]
+    ab_test_assessment: str
+    optimization_recommendations: list[str]
+    feedback_to_strategy: str

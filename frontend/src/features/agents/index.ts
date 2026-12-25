@@ -1,2 +1,2 @@
-// Six-agent orchestration directory and inspector — scheduled for Step 3+.
+export { AgentsWorkbenchPage } from './AgentsWorkbenchPage';
 export const AGENTS_ROUTE = '/agents' as const;
