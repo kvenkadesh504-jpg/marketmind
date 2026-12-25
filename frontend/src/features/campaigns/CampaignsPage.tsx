@@ -1,3 +1,5 @@
+import { Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
 import {
@@ -81,12 +83,27 @@ const simColumns: readonly DataTableColumn<ApiSimulatedChannelRow>[] = [
 export function CampaignsPage() {
   const { activeRun } = useWorkflow();
   const plan = activeRun?.campaign_plan_output;
+  const simRows = useMemo(() => activeRun?.execution_output.simulated_rows ?? [], [activeRun]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [channelFilter, setChannelFilter] = useState('ALL');
+
+  const channels = useMemo(() => Array.from(new Set(simRows.map((r) => r.channel))), [simRows]);
+
+  const filteredRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return simRows.filter((r) => {
+      const matchesChannel = channelFilter === 'ALL' || r.channel === channelFilter;
+      const matchesQuery =
+        !q || r.channel.toLowerCase().includes(q) || r.ad_variant.toLowerCase().includes(q);
+      return matchesChannel && matchesQuery;
+    });
+  }, [simRows, searchQuery, channelFilter]);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Campaign Management"
-        description="Inspect Campaign Planning Service checks, channel budget allocations, sign-up form consent rules, and SIMULATION MODE execution records."
+        description="Inspect Campaign Planning Service checks, channel budget allocations, sign-up form consent rules, and searchable SIMULATION MODE execution rows."
         badge={
           <Badge variant="warning" size="md">
             Simulation Mode Only
@@ -98,21 +115,19 @@ export function CampaignsPage() {
         <Card>
           <CardHeader>
             <CardTitle>No active campaign</CardTitle>
-            <CardDescription>
-              Run a workflow from the Enterprise Dashboard or AI Marketing Workspace.
-            </CardDescription>
+            <CardDescription>Run a workflow from the Dashboard or Workspace.</CardDescription>
           </CardHeader>
         </Card>
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card padding="sm">
+            <Card padding="sm" className="border-t-2 border-t-violet">
               <span className="text-xs text-text-secondary">Campaign Status</span>
               <p className="mt-2 font-mono text-sm font-semibold text-text-primary">
                 {activeRun.campaign_status}
               </p>
             </Card>
-            <Card padding="sm">
+            <Card padding="sm" className="border-t-2 border-t-teal">
               <span className="text-xs text-text-secondary">Planning Service</span>
               <div className="mt-2">
                 <Badge variant={plan?.status === 'READY' ? 'teal' : 'warning'} size="md">
@@ -120,13 +135,13 @@ export function CampaignsPage() {
                 </Badge>
               </div>
             </Card>
-            <Card padding="sm">
+            <Card padding="sm" className="border-t-2 border-t-teal">
               <span className="text-xs text-text-secondary">Budget Allocated</span>
               <p className="mt-2 font-mono text-lg font-semibold text-text-primary">
                 {formatInrCurrency(plan?.total_allocated_inr ?? activeRun.total_budget)}
               </p>
             </Card>
-            <Card padding="sm">
+            <Card padding="sm" className="border-t-2 border-t-amber">
               <span className="text-xs text-text-secondary">Schedule &amp; Pairs</span>
               <p className="mt-2 font-mono text-lg font-semibold text-teal">
                 {plan?.schedule_days ?? activeRun.campaign_duration_days}d ·{' '}
@@ -155,14 +170,48 @@ export function CampaignsPage() {
             getRowKey={(r) => r.channel}
           />
 
-          <DataTable
-            caption="Simulated campaign execution rows"
-            columns={simColumns}
-            data={activeRun.execution_output.simulated_rows ?? []}
-            getRowKey={(r) => `${r.channel}-${r.ad_variant}`}
-            emptyTitle="Execution simulation has not run"
-            emptyDescription="Approve this campaign at the Human Approval checkpoint to run SIMULATION MODE execution. No real ads or emails are ever sent."
-          />
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-text-primary">
+                Simulated Channel Execution ({filteredRows.length})
+              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
+                  <input
+                    type="search"
+                    aria-label="Search simulated rows"
+                    placeholder="Search channel or variant..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="h-9 w-52 rounded-lg border border-deep-blue bg-surface pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-teal"
+                  />
+                </div>
+                <select
+                  aria-label="Filter simulated rows by channel"
+                  value={channelFilter}
+                  onChange={(e) => setChannelFilter(e.target.value)}
+                  className="h-9 rounded-lg border border-deep-blue bg-surface px-3 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-teal"
+                >
+                  <option value="ALL">All Channels</option>
+                  {channels.map((ch) => (
+                    <option key={ch} value={ch}>
+                      {ch}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <DataTable
+              caption="Simulated campaign execution rows"
+              columns={simColumns}
+              data={filteredRows}
+              getRowKey={(r) => `${r.channel}-${r.ad_variant}`}
+              emptyTitle="Execution simulation has not run"
+              emptyDescription="Approve this campaign at the Human Approval checkpoint to run SIMULATION MODE execution. No real ads or emails are ever sent."
+            />
+          </section>
 
           {activeRun.execution_output.signup_form_rules && (
             <Card variant="navy">

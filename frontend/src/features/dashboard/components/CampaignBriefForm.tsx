@@ -1,5 +1,6 @@
 import { Play } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
 import {
   Badge,
@@ -34,6 +35,7 @@ const FALLBACK_INPUT: BusinessGoalInputPayload = {
 };
 
 export function CampaignBriefForm() {
+  const { notify } = useToast();
   const { defaultProfile, isRunningWorkflow, startWorkflow } = useWorkflow();
   const [draftOverrides, setDraftOverrides] = useState<Partial<BusinessGoalInputPayload>>({});
 
@@ -51,7 +53,7 @@ export function CampaignBriefForm() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    await startWorkflow({
+    const created = await startWorkflow({
       ...formState,
       business_name: formState.business_name.trim(),
       location: formState.location.trim(),
@@ -59,6 +61,18 @@ export function CampaignBriefForm() {
       target_audience: formState.target_audience.trim(),
       campaign_goal: formState.campaign_goal.trim(),
     });
+    if (created) {
+      notify({
+        title: `Workflow ${created.run_id} finished`,
+        description: `Status: ${created.workflow_status} · Brand Guard: ${created.brand_guard_output?.overall_status ?? 'PENDING'}`,
+        variant:
+          created.workflow_status === 'COMPLETED'
+            ? 'success'
+            : created.workflow_status === 'FAILED'
+              ? 'error'
+              : 'warning',
+      });
+    }
   };
 
   return (

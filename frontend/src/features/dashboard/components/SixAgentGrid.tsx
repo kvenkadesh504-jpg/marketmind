@@ -1,5 +1,6 @@
 import { CheckCircle2, PauseCircle, RotateCcw, XCircle } from 'lucide-react';
 import { useState } from 'react';
+import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
 import {
   Badge,
@@ -10,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
   Input,
+  Modal,
   StatusIndicator,
   type StatusState,
 } from '@/components/ui';
@@ -40,8 +42,10 @@ function resolveTraceStatus(
 }
 
 export function SixAgentGrid() {
+  const { notify } = useToast();
   const { defaultProfile, activeRun, isSubmittingApproval, submitApproval } = useWorkflow();
   const [feedbackNote, setFeedbackNote] = useState('');
+  const [confirmRejectOpen, setConfirmRejectOpen] = useState(false);
 
   const registry =
     defaultProfile?.agents && defaultProfile.agents.length === 6
@@ -136,8 +140,21 @@ export function SixAgentGrid() {
 
   const handleApproval = async (decision: ApprovalDecision) => {
     if (!activeRun) return;
-    await submitApproval(activeRun.run_id, decision, feedbackNote);
+    const updated = await submitApproval(activeRun.run_id, decision, feedbackNote);
     setFeedbackNote('');
+    setConfirmRejectOpen(false);
+    if (updated) {
+      notify({
+        title: `Approval updated: ${decision}`,
+        description: `Campaign status: ${updated.campaign_status}`,
+        variant:
+          updated.brand_guard_output?.overall_status === 'REJECT'
+            ? 'error'
+            : decision === 'APPROVED'
+              ? 'success'
+              : 'warning',
+      });
+    }
   };
 
   const brandGuardDecision = activeRun?.brand_guard_output?.overall_status ?? 'PENDING';
@@ -247,13 +264,42 @@ export function SixAgentGrid() {
                 size="sm"
                 isLoading={isSubmittingApproval}
                 leftIcon={<XCircle className="h-4 w-4" />}
-                onClick={() => void handleApproval('REJECTED')}
+                onClick={() => setConfirmRejectOpen(true)}
               >
                 Reject
               </Button>
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {activeRun && (
+        <Modal
+          open={confirmRejectOpen}
+          title="Reject Campaign Execution?"
+          description="Campaign Execution and Analytics will remain blocked and logged in the approval audit trail."
+          onClose={() => setConfirmRejectOpen(false)}
+          footer={
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setConfirmRejectOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                isLoading={isSubmittingApproval}
+                onClick={() => void handleApproval('REJECTED')}
+              >
+                Confirm Reject
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-text-secondary">
+            Run <strong className="font-mono text-text-primary">{activeRun.run_id}</strong> will be
+            marked <strong className="font-mono text-text-primary">PAUSED_REJECTED</strong>.
+          </p>
+        </Modal>
       )}
 
       {activeRun && brandGuardDecision === 'REJECT' && (

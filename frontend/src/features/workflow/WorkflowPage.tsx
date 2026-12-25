@@ -10,6 +10,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
 import {
@@ -21,6 +22,7 @@ import {
   CardHeader,
   CardTitle,
   Input,
+  Modal,
   type BadgeVariant,
 } from '@/components/ui';
 import type { ApprovalDecision, WorkflowRunDetailResponse } from '@/types';
@@ -178,9 +180,11 @@ function resolveNodeStatus(
 }
 
 export function WorkflowPage() {
+  const { notify } = useToast();
   const { activeRun, runs, loadRun, isSubmittingApproval, submitApproval } = useWorkflow();
   const [selectedId, setSelectedId] = useState<string>('planning');
   const [note, setNote] = useState('');
+  const [confirmRejectOpen, setConfirmRejectOpen] = useState(false);
 
   const selectedNode = useMemo<WorkflowNodeDef>(
     () => PIPELINE_NODES.find((n) => n.id === selectedId) ?? PIPELINE_NODES[0]!,
@@ -195,8 +199,21 @@ export function WorkflowPage() {
 
   const handleApproval = async (decision: ApprovalDecision) => {
     if (!activeRun) return;
-    await submitApproval(activeRun.run_id, decision, note);
+    const updated = await submitApproval(activeRun.run_id, decision, note);
     setNote('');
+    setConfirmRejectOpen(false);
+    if (updated) {
+      notify({
+        title: `Approval updated: ${decision}`,
+        description: `Campaign status: ${updated.campaign_status}`,
+        variant:
+          updated.brand_guard_output?.overall_status === 'REJECT'
+            ? 'error'
+            : decision === 'APPROVED'
+              ? 'success'
+              : 'warning',
+      });
+    }
   };
 
   const guardRejected = activeRun?.brand_guard_output?.overall_status === 'REJECT';
@@ -465,7 +482,7 @@ export function WorkflowPage() {
                     size="sm"
                     isLoading={isSubmittingApproval}
                     leftIcon={<XCircle className="h-4 w-4" />}
-                    onClick={() => void handleApproval('REJECTED')}
+                    onClick={() => setConfirmRejectOpen(true)}
                   >
                     Reject
                   </Button>
@@ -473,6 +490,32 @@ export function WorkflowPage() {
               </CardContent>
             </Card>
           </div>
+          <Modal
+            open={confirmRejectOpen}
+            title="Reject Campaign Execution?"
+            description="Downstream Campaign Execution and Analytics will remain paused/skipped and logged in the approval audit trail."
+            onClose={() => setConfirmRejectOpen(false)}
+            footer={
+              <>
+                <Button variant="secondary" size="sm" onClick={() => setConfirmRejectOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  isLoading={isSubmittingApproval}
+                  onClick={() => void handleApproval('REJECTED')}
+                >
+                  Confirm Reject
+                </Button>
+              </>
+            }
+          >
+            <p className="text-sm text-text-secondary">
+              Run <strong className="font-mono text-text-primary">{activeRun.run_id}</strong> will
+              be set to <strong className="font-mono text-text-primary">PAUSED_REJECTED</strong>.
+            </p>
+          </Modal>
         </>
       )}
     </div>

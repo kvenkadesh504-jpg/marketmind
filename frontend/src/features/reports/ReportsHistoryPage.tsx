@@ -1,5 +1,6 @@
-import { RefreshCw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { RefreshCw, Search } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
 import {
@@ -19,6 +20,7 @@ import { marketmindApi } from '@/services/api';
 import type { ApiFinalMarketingReport, WorkflowRunSummary } from '@/types';
 
 export function ReportsHistoryPage() {
+  const { notify } = useToast();
   const { activeRun, runs, loadRun, refreshRuns } = useWorkflow();
   const [reportState, setReportState] = useState<{
     runId: string;
@@ -26,11 +28,11 @@ export function ReportsHistoryPage() {
   } | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [loadingRunId, setLoadingRunId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
   useEffect(() => {
-    if (!activeRun) {
-      return;
-    }
+    if (!activeRun) return;
 
     const runId = activeRun.run_id;
     const controller = new AbortController();
@@ -47,9 +49,7 @@ export function ReportsHistoryPage() {
           });
         }
       } finally {
-        if (!controller.signal.aborted) {
-          setIsLoadingReport(false);
-        }
+        if (!controller.signal.aborted) setIsLoadingReport(false);
       }
     }
 
@@ -59,10 +59,39 @@ export function ReportsHistoryPage() {
 
   const report = activeRun && reportState?.runId === activeRun.run_id ? reportState.data : null;
 
+  const filteredRuns = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return runs.filter((r) => {
+      const matchesStatus = statusFilter === 'ALL' || r.workflow_status === statusFilter;
+      const matchesQuery =
+        !q ||
+        r.run_id.toLowerCase().includes(q) ||
+        r.business_name.toLowerCase().includes(q) ||
+        r.campaign_goal.toLowerCase().includes(q);
+      return matchesStatus && matchesQuery;
+    });
+  }, [runs, searchQuery, statusFilter]);
+
   const handleLoadRun = async (runId: string) => {
     setLoadingRunId(runId);
-    await loadRun(runId);
+    const loaded = await loadRun(runId);
     setLoadingRunId(null);
+    if (loaded) {
+      notify({
+        title: `Loaded ${runId}`,
+        description: `Status: ${loaded.workflow_status} · Campaign: ${loaded.campaign_status}`,
+        variant: 'info',
+      });
+    }
+  };
+
+  const handleRefresh = async () => {
+    await refreshRuns();
+    notify({
+      title: 'History refreshed',
+      description: 'Synced persisted runs from SQLite.',
+      variant: 'info',
+    });
   };
 
   const runColumns: readonly DataTableColumn<WorkflowRunSummary>[] = [
@@ -70,9 +99,16 @@ export function ReportsHistoryPage() {
       key: 'run_id',
       header: 'Run ID',
       numeric: true,
-      render: (r) => <span className="font-medium text-text-primary">{r.run_id}</span>,
+      render: (r) => <span className="font-mono font-medium text-text-primary">{r.run_id}</span>,
     },
     { key: 'business', header: 'Business', render: (r) => r.business_name },
+    {
+      key: 'goal',
+      header: 'Campaign Goal',
+      render: (r) => (
+        <span className="line-clamp-1 max-w-xs text-text-secondary">{r.campaign_goal}</span>
+      ),
+    },
     {
       key: 'budget',
       header: 'Budget',
@@ -87,7 +123,7 @@ export function ReportsHistoryPage() {
         <Badge
           variant={
             r.approval_status === 'APPROVED'
-              ? 'emerald'
+              ? 'teal'
               : r.approval_status === 'REJECTED'
                 ? 'danger'
                 : 'warning'
@@ -104,7 +140,7 @@ export function ReportsHistoryPage() {
         <Badge
           variant={
             r.workflow_status === 'COMPLETED'
-              ? 'emerald'
+              ? 'teal'
               : r.workflow_status === 'FAILED'
                 ? 'danger'
                 : 'warning'
@@ -134,14 +170,14 @@ export function ReportsHistoryPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="Campaign Intelligence Report & Run History"
-        description="Executive report retrieved from GET /api/v1/workflows/{run_id}/report alongside persisted SQLite workflow runs."
+        title="Reports & History"
+        description="Executive Campaign Intelligence Report from SQLite alongside searchable, filterable workflow execution history."
         actions={
           <Button
             variant="secondary"
             size="sm"
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            onClick={() => void refreshRuns()}
+            onClick={() => void handleRefresh()}
           >
             Refresh History
           </Button>
@@ -166,7 +202,7 @@ export function ReportsHistoryPage() {
                 <Badge
                   variant={
                     report.brand_guard_status === 'PASS'
-                      ? 'emerald'
+                      ? 'teal'
                       : report.brand_guard_status === 'REJECT'
                         ? 'danger'
                         : 'warning'
@@ -174,7 +210,7 @@ export function ReportsHistoryPage() {
                 >
                   Brand Guard: {report.brand_guard_status}
                 </Badge>
-                <Badge variant={report.approval_status === 'APPROVED' ? 'emerald' : 'warning'}>
+                <Badge variant={report.approval_status === 'APPROVED' ? 'teal' : 'warning'}>
                   Approval: {report.approval_status}
                 </Badge>
               </div>
@@ -200,23 +236,50 @@ export function ReportsHistoryPage() {
           <CardHeader>
             <CardTitle>No report loaded</CardTitle>
             <CardDescription>
-              Select a persisted run below or run a new workflow in the Command Center.
+              Select a persisted run below or launch a workflow from the Dashboard.
             </CardDescription>
           </CardHeader>
         </Card>
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold text-text-primary">
-          SQLite Persisted Workflow Runs ({runs.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-text-primary">
+            SQLite Persisted Runs ({filteredRuns.length} / {runs.length})
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
+              <input
+                type="search"
+                aria-label="Search workflow runs"
+                placeholder="Search run ID, business, goal..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-9 w-60 rounded-lg border border-deep-blue bg-surface pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-teal"
+              />
+            </div>
+            <select
+              aria-label="Filter runs by workflow status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="h-9 rounded-lg border border-deep-blue bg-surface px-3 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-teal"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="COMPLETED">COMPLETED</option>
+              <option value="AWAITING_HUMAN_APPROVAL">AWAITING_HUMAN_APPROVAL</option>
+              <option value="FAILED">FAILED</option>
+            </select>
+          </div>
+        </div>
+
         <DataTable
           caption="SQLite workflow run history"
           columns={runColumns}
-          data={runs}
+          data={filteredRuns}
           getRowKey={(r) => r.run_id}
-          emptyTitle="No workflow runs stored yet"
-          emptyDescription="Run the six-agent workflow from the Command Center to persist runs in SQLite."
+          emptyTitle="No matching workflow runs"
+          emptyDescription="Adjust your search/filter or launch a new workflow from the Dashboard."
         />
       </section>
     </div>
