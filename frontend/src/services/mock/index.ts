@@ -1,12 +1,4 @@
 export {
-  mockAgentRegistryService,
-  mockAnalyticsService,
-  mockBusinessContextService,
-  mockContentService,
-  mockResearchService,
-  mockStrategyService,
-} from './agentRegistry';
-export {
   CODEUP_BENCHMARK_ADS,
   CODEUP_BUSINESS_PROFILE,
   CODEUP_COMPETITOR_CANDIDATES,
