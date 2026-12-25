@@ -13,6 +13,28 @@ def run_content_agent(state: dict[str, Any]) -> dict[str, Any]:
     """Generate brand-aligned ad variants and 3 single-variable A/B pairs via RAG + LLMGateway."""
     brand_tone = str(state.get("brand_tone", "Clear, simple, encouraging, honest"))
     product = str(state.get("product_or_offer", "Python, Java and Web Development courses"))
+    customer_output = state.get("customer_output") or {}
+    strategy_output = state.get("strategy_output") or {}
+    persona_names = [
+        str(p.get("persona"))
+        for p in (customer_output.get("personas") or state.get("personas") or [])
+        if isinstance(p, dict) and p.get("persona")
+    ]
+    messaging_guidelines = [str(g) for g in (customer_output.get("messaging_guidelines") or [])][:5]
+    positioning = str(strategy_output.get("positioning_statement") or "").strip()
+    channels = [
+        str(ch.get("channel"))
+        for ch in (strategy_output.get("channel_split") or [])
+        if isinstance(ch, dict) and ch.get("channel")
+    ]
+    upstream_context = ""
+    if persona_names or messaging_guidelines or positioning or channels:
+        upstream_context = (
+            f"\nTarget Personas: {', '.join(persona_names) or 'N/A'}"
+            f"\nMessaging Guidelines: {'; '.join(messaging_guidelines) or 'N/A'}"
+            f"\nPositioning: {positioning or 'N/A'}"
+            f"\nPlanned Channels: {', '.join(channels) or 'N/A'}"
+        )
 
     retrieval = get_brand_knowledge_store().retrieve(
         f"approved claims prohibited claims brand voice CTAs for {product}",
@@ -117,7 +139,7 @@ def run_content_agent(state: dict[str, Any]) -> dict[str, Any]:
             "A/B pairs using only approved CTAs and beginner-friendly claims (no job/salary/placement guarantees). "
             "Keep data_label='Sample Business Profile'."
         ),
-        prompt=f"Brand tone: {brand_tone}\nOffer: {product}",
+        prompt=f"Brand tone: {brand_tone}\nOffer: {product}{upstream_context}",
         schema=ContentOutput,
         offline_builder=_offline_output,
         retrieved_context=retrieved_context,

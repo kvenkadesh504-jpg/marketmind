@@ -2,10 +2,10 @@
 
 ## 1. Automated Backend Tests (`LLM_MODE=offline`)
 - **Command:** `.\.venv\Scripts\python.exe -m pytest -v` (in `backend/`)
-- **Result:** **`47 passed in 15.91s`** (zero failures, zero skipped, zero deleted tests)
+- **Result:** **`49 passed in 77.46s`** (zero failures, zero skipped, zero deleted tests)
 - **Suites:**
   - `tests/test_api.py` (9 tests): health, CORS, default profile/6 agents, approved run, API approval blocking, resume/reblock, validation & 404.
-  - `tests/test_brand_guard.py` (10 tests): `PASS`, empty variants `REVIEW`, paraphrased/custom `REJECT`, RAG non-override, A/B pair integrity, `REVIEW` audit persistence, initial/resume audit parity, non-overridable `REJECT` on initial & resume, authoritative RAG overwrite, per-variant A/B + `SIMULATED`/`REAL` isolation.
+  - `tests/test_brand_guard.py` (12 tests): `PASS`, empty variants `REVIEW`, paraphrased/custom `REJECT`, RAG non-override, A/B pair integrity, `REVIEW` audit persistence, initial/resume audit parity, non-overridable `REJECT` on initial & resume, authoritative RAG overwrite, per-variant A/B + `SIMULATED`/`REAL` isolation, `CPC`/zero-denominator KPI safety, and upstream agent context propagation.
   - `tests/test_llm_gateway.py` (10 tests): offline mode, Gemini primary success, timeout/429/invalid-output Groq fallback, secret redaction, sanitized workflow error, zero `additionalProperties` schema check, transient `503` backoff retry, non-transient `404` fail-fast.
   - `tests/test_rag.py` (7 tests): Chroma persistence, category retrieval & traceability, irrelevant empty results, missing docs, prohibited non-override, offline mode, context passing.
   - `tests/test_workflow.py` (11 tests): 6 agents importable, full approved workflow, approval blocking (`PENDING`/`REJECTED`/`REVISION_REQUESTED`), job-guarantee `REJECT`, A/B threshold suppression, forecast/actual separation, consent rules, SQLite trace status persistence, Streamlit import compatibility.

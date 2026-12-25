@@ -448,3 +448,180 @@ def test_ab_evaluation_uses_actual_per_variant_rows_and_separates_real_rows() ->
     )
     assert sufficient_eval["has_sufficient_data"] is True
     assert sufficient_eval["winner"] == "01-B"
+
+
+def test_analytics_computes_cpc_and_handles_zero_clicks_safely() -> None:
+    zero_output = run_analytics_optimizer_agent(
+        {
+            "campaign_duration_days": 30,
+            "target_registrations": 200,
+            "total_budget": 10000.0,
+            "execution_output": {
+                "simulated_rows": [
+                    {
+                        "ad_variant": "01-A",
+                        "impressions": 0,
+                        "clicks": 0,
+                        "landing_page_visitors": 0,
+                        "registrations": 0,
+                        "spend": 0.0,
+                        "attributed_revenue": None,
+                        "data_status": "SIMULATED",
+                    }
+                ]
+            },
+        }
+    )
+    zero_kpis = {item["kpi_name"]: item for item in zero_output["kpis"]}
+    assert zero_kpis["CPC"]["numeric_value"] is None
+    assert zero_kpis["CTR"]["numeric_value"] is None
+    assert zero_kpis["Conversion Rate"]["numeric_value"] is None
+    assert zero_kpis["Cost per Registration (CPL)"]["numeric_value"] is None
+    assert zero_kpis["ROAS"]["numeric_value"] is None
+
+    positive_output = run_analytics_optimizer_agent(
+        {
+            "campaign_duration_days": 30,
+            "target_registrations": 200,
+            "total_budget": 10000.0,
+            "execution_output": {
+                "simulated_rows": [
+                    {
+                        "ad_variant": "01-A",
+                        "impressions": 1000,
+                        "clicks": 50,
+                        "landing_page_visitors": 40,
+                        "registrations": 4,
+                        "spend": 200.0,
+                        "attributed_revenue": None,
+                        "data_status": "SIMULATED",
+                    }
+                ]
+            },
+        }
+    )
+    pos_kpis = {item["kpi_name"]: item for item in positive_output["kpis"]}
+    assert pos_kpis["CPC"]["numeric_value"] == 4.0
+    assert pos_kpis["CTR"]["numeric_value"] == 5.0
+    assert pos_kpis["Conversion Rate"]["numeric_value"] == 10.0
+    assert pos_kpis["Cost per Registration (CPL)"]["numeric_value"] == 50.0
+    assert pos_kpis["ROAS"]["numeric_value"] is None
+
+
+def test_upstream_outputs_are_passed_into_strategy_and_content_prompts(monkeypatch) -> None:
+    captured: dict[str, str] = {}
+
+    class _CapturingGateway:
+        def __init__(self, key: str, result_builder):
+            self._key = key
+            self._builder = result_builder
+
+        def generate_structured(self, *, prompt: str, **_kwargs):
+            captured[self._key] = prompt
+            return LLMGenerationResult(
+                data=self._builder(),
+                provider="gemini",
+                model="gemini-3.5-flash-lite",
+                used_fallback=False,
+            )
+
+    from app.agents.customer_agent import run_customer_agent
+    from app.agents.strategy_agent import run_strategy_agent
+    from app.models.schemas import (
+        CalendarPhaseItem,
+        ChannelSplitItem,
+        CustomerOutput,
+        PersonaProfile,
+        StrategyOutput,
+    )
+
+    monkeypatch.setattr(
+        "app.agents.customer_agent.get_llm_gateway",
+        lambda: _CapturingGateway(
+            "customer",
+            lambda: CustomerOutput(
+                priority_segment="CS undergrads",
+                personas=[
+                    PersonaProfile(
+                        persona="CS student",
+                        age_range="18-22",
+                        profile_and_need="Python basics",
+                        barrier_or_motivation="New to coding",
+                        message_direction="Step-by-step",
+                    )
+                ],
+                objections=["Time management"],
+                messaging_guidelines=["Keep copy clear"],
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        "app.agents.strategy_agent.get_llm_gateway",
+        lambda: _CapturingGateway(
+            "strategy",
+            lambda: StrategyOutput(
+                positioning_statement="Beginner Python track",
+                channel_split=[
+                    ChannelSplitItem(channel="Meta", budget_inr=5000.0, share_pct=50.0, role="Reach")
+                ],
+                calendar_phases=[
+                    CalendarPhaseItem(days="Days 1-7", focus="Awareness", content="Intro")
+                ],
+                feasibility_warning="Monitor CPC.",
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        "app.agents.content_agent.get_llm_gateway",
+        lambda: _CapturingGateway(
+            "content",
+            lambda: ContentOutput(
+                brand_tone_applied="Clear",
+                variants=[
+                    ContentVariant(
+                        ad_id="01",
+                        ad_variant="01-A",
+                        angle="Python",
+                        target_persona="CS student",
+                        channel="Meta",
+                        headline="Start Python",
+                        body_copy="Beginner-friendly Python fundamentals.",
+                        cta="Explore Courses",
+                        ab_pair_id="AB-01",
+                        changed_variable="cta",
+                    )
+                ],
+                ab_test_rule_note="Single var",
+            ),
+        ),
+    )
+
+    shared_state = {
+        "target_audience": "Coimbatore students",
+        "product_or_offer": "Python course",
+        "location": "Coimbatore",
+        "campaign_goal": "150 registrations",
+        "target_registrations": 150,
+        "total_budget": 10000.0,
+        "campaign_duration_days": 30,
+        "brand_tone": "Encouraging",
+        "research_output": {
+            "summary": "Local demand insight sentinel",
+            "candidate_search_terms": ["python workshop coimbatore"],
+            "competitors": [{"competitor_name": "DemoCompetitorX"}],
+        },
+    }
+    cust_out = run_customer_agent(shared_state)
+    shared_state["customer_output"] = cust_out
+    strat_out = run_strategy_agent(shared_state)
+    shared_state["strategy_output"] = strat_out
+    run_content_agent(shared_state)
+
+    assert "Local demand insight sentinel" in captured["customer"]
+    assert "python workshop coimbatore" in captured["customer"]
+    assert "python workshop coimbatore" in captured["strategy"]
+    assert "CS undergrads" in captured["strategy"]
+    assert "Time management" in captured["strategy"]
+    assert "Target registrations: 150" in captured["strategy"]
+    assert "Beginner Python track" in captured["content"]
+    assert "Meta" in captured["content"]

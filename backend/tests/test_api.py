@@ -157,7 +157,7 @@ def test_human_approval_checkpoint_resume_and_reblock(api_client: TestClient) ->
     assert approved["workflow_status"] == "COMPLETED"
     assert approved["campaign_status"] == "SIMULATED_COMPLETED"
     assert len(approved["execution_output"]["simulated_rows"]) == 3
-    assert len(approved["analytics_output"]["kpis"]) == 5
+    assert len(approved["analytics_output"]["kpis"]) == 6
 
 
 def test_workflow_validation_and_404(api_client: TestClient) -> None:

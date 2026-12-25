@@ -13,8 +13,27 @@ def run_strategy_agent(state: dict[str, Any]) -> dict[str, Any]:
     """Recommend channel split, 30-day calendar, and feasibility risk check via RAG + LLMGateway."""
     total_budget = float(state.get("total_budget", 10000.0))
     duration_days = int(state.get("campaign_duration_days", 30))
+    target_registrations = int(state.get("target_registrations", 200))
     location = str(state.get("location", "Coimbatore, Tamil Nadu"))
     goal = str(state.get("campaign_goal", "200 registrations"))
+    research_output = state.get("research_output") or {}
+    customer_output = state.get("customer_output") or {}
+    search_terms = [str(t) for t in (research_output.get("candidate_search_terms") or [])][:6]
+    priority_segment = str(customer_output.get("priority_segment") or "").strip()
+    persona_names = [
+        str(p.get("persona"))
+        for p in (customer_output.get("personas") or state.get("personas") or [])
+        if isinstance(p, dict) and p.get("persona")
+    ]
+    objections = [str(o) for o in (customer_output.get("objections") or [])][:5]
+    upstream_context = ""
+    if search_terms or priority_segment or persona_names or objections:
+        upstream_context = (
+            f"\nUpstream Search Terms: {', '.join(search_terms) or 'N/A'}"
+            f"\nPriority Segment: {priority_segment or 'N/A'}"
+            f"\nPersonas: {', '.join(persona_names) or 'N/A'}"
+            f"\nKey Objections: {'; '.join(objections) or 'N/A'}"
+        )
 
     retrieval = get_brand_knowledge_store().retrieve(
         f"campaign restrictions A/B testing budget consent for {goal}",
@@ -67,11 +86,13 @@ def run_strategy_agent(state: dict[str, Any]) -> dict[str, Any]:
             ),
         ]
 
-        max_cpc_for_200 = total_budget / 4000.0 if total_budget > 0 else 0.0
+        required_clicks = target_registrations * 20
+        required_impressions = int(round(required_clicks / 0.03))
+        max_cpc_for_target = total_budget / required_clicks if total_budget > 0 and required_clicks > 0 else 0.0
         feasibility_warning = (
-            f"Feasibility check (M4 rule): Achieving 200 registrations at 5% landing-page CVR requires "
-            f"~4,000 clicks (~1,33,334 impressions at 3% CTR). On ₹{total_budget:,.0f}, paid-only clicks "
-            f"cap at ₹{max_cpc_for_200:.2f}/click. Supplement paid channels with campus/unpaid reach or adjust targets."
+            f"Feasibility check (M4 rule): Achieving {target_registrations} registrations at 5% landing-page CVR requires "
+            f"~{required_clicks:,} clicks (~{required_impressions:,} impressions at 3% CTR). On ₹{total_budget:,.0f}, paid-only clicks "
+            f"cap at ₹{max_cpc_for_target:.2f}/click. Supplement paid channels with campus/unpaid reach or adjust targets."
         )
 
         return StrategyOutput(
@@ -93,7 +114,8 @@ def run_strategy_agent(state: dict[str, Any]) -> dict[str, Any]:
             "Keep data_label='Sample Business Profile'."
         ),
         prompt=(
-            f"Location: {location}\nGoal: {goal}\nDuration: {duration_days} days\nTotal budget: ₹{total_budget:,.2f}"
+            f"Location: {location}\nGoal: {goal}\nTarget registrations: {target_registrations}\n"
+            f"Duration: {duration_days} days\nTotal budget: ₹{total_budget:,.2f}{upstream_context}"
         ),
         schema=StrategyOutput,
         offline_builder=_offline_output,

@@ -14,6 +14,21 @@ def run_customer_agent(state: dict[str, Any]) -> dict[str, Any]:
     """Synthesize customer personas and barriers via RAG + LLMGateway."""
     target_audience = str(state.get("target_audience", "College students and fresh graduates"))
     product = str(state.get("product_or_offer", "Python, Java and Web Development courses"))
+    research_output = state.get("research_output") or {}
+    research_summary = str(research_output.get("summary") or "").strip()
+    search_terms = [str(t) for t in (research_output.get("candidate_search_terms") or [])][:6]
+    competitor_names = [
+        str(c.get("competitor_name"))
+        for c in (research_output.get("competitors") or [])
+        if isinstance(c, dict) and c.get("competitor_name")
+    ]
+    upstream_context = ""
+    if research_summary or search_terms or competitor_names:
+        upstream_context = (
+            f"\nUpstream Market Research Summary: {research_summary or 'N/A'}"
+            f"\nCandidate Search Terms: {', '.join(search_terms) or 'N/A'}"
+            f"\nBaseline Competitors: {', '.join(competitor_names) or 'N/A'}"
+        )
 
     retrieval = get_brand_knowledge_store().retrieve(
         f"brand voice beginner learners prohibited claims for {target_audience}",
@@ -53,7 +68,7 @@ def run_customer_agent(state: dict[str, Any]) -> dict[str, Any]:
             "Keep data_label='Sample Business Profile'."
         ),
         prompt=(
-            f"Target audience: {target_audience}\nOffer: {product}\n"
+            f"Target audience: {target_audience}\nOffer: {product}{upstream_context}\n"
             "Synthesize personas (College student, Fresh graduate, Coding beginner), objections, and messaging guidelines."
         ),
         schema=CustomerOutput,

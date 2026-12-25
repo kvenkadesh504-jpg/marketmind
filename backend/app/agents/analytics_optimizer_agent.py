@@ -109,6 +109,8 @@ def _evaluate_ab_from_forecast_rows(rows: list[dict[str, Any]]) -> dict[str, Any
         visitors_a=by_variant[variant_a]["visitors"],
         visitors_b=by_variant[variant_b]["visitors"],
     )
+
+
 def separate_forecast_and_actual_rows(
     rows: list[dict[str, Any]],
 ) -> dict[str, list[dict[str, Any]]]:
@@ -151,6 +153,7 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
     attributed_revenue = sum(revenues) if revenues else None
 
     ctr = (clicks / impressions * 100.0) if impressions > 0 else None
+    cpc = (spend / clicks) if clicks > 0 else None
     cvr = (registrations / visitors * 100.0) if visitors > 0 else None
     cpl = (spend / registrations) if registrations > 0 else None
     roas = (attributed_revenue / spend) if (attributed_revenue is not None and spend > 0) else None
@@ -175,6 +178,17 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
             denominator=float(impressions),
             formula="Ad clicks ÷ impressions × 100",
             target_display="3.00%",
+            reporting_period=reporting_period,
+            data_status="SIMULATED",
+        ),
+        KpiSummaryItem(
+            kpi_name="CPC",
+            value_display=f"₹{cpc:,.2f}" if cpc is not None else "—",
+            numeric_value=cpc,
+            numerator=spend,
+            denominator=float(clicks),
+            formula="Campaign spend ÷ clicks",
+            target_display="≤ ₹2.50 (paid-only cap at 5% CVR)",
             reporting_period=reporting_period,
             data_status="SIMULATED",
         ),
