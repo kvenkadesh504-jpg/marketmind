@@ -102,11 +102,11 @@ export function TabsTrigger({ value, disabled = false, className, children }: Ta
       onClick={() => onSelect(value)}
       className={cn(
         'inline-flex items-center justify-center text-sm font-medium transition-colors duration-150 cursor-pointer',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mm-focus-ring)]',
         'disabled:opacity-50 disabled:pointer-events-none',
         variant === 'pill'
           ? cn(
-              'rounded-md px-3 py-1.5',
+              'rounded-[2px] px-3 py-1.5',
               isActive
                 ? 'bg-surface text-text-primary border border-deep-blue'
                 : 'text-text-secondary border border-transparent hover:text-text-primary',
@@ -114,7 +114,7 @@ export function TabsTrigger({ value, disabled = false, className, children }: Ta
           : cn(
               '-mb-px border-b-2 pb-2.5 pt-1',
               isActive
-                ? 'border-violet text-text-primary'
+                ? 'border-cobalt text-text-primary'
                 : 'border-transparent text-text-secondary hover:text-text-primary',
             ),
         className,

@@ -102,6 +102,11 @@ export function CampaignsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow={
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
+            Planning &amp; Simulation
+          </span>
+        }
         title="Campaign Management"
         description="Inspect Campaign Planning Service checks, channel budget allocations, sign-up form consent rules, and searchable SIMULATION MODE execution rows."
         badge={

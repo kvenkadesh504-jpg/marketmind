@@ -109,15 +109,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex h-full flex-col justify-between gap-5 p-3">
       <div className="flex flex-col gap-5">
         <div className={cn('flex items-center gap-3 pt-1', isCompact ? 'justify-center' : 'px-2')}>
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-teal/40 bg-[var(--mm-teal-soft)] text-teal">
-            <Layers className="h-5 w-5" aria-hidden="true" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] border border-cobalt bg-cobalt text-[var(--mm-primary-fg)]">
+            <Layers className="h-4.5 w-4.5" aria-hidden="true" />
           </div>
           {!isCompact && (
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold tracking-tight text-text-primary">
+              <p className="font-display truncate text-base font-medium tracking-tight text-text-primary">
                 MarketMind AI
               </p>
-              <p className="truncate text-[11px] text-text-secondary">Marketing Command</p>
+              <p className="truncate font-mono text-[10px] uppercase tracking-[0.1em] text-text-muted">
+                Neo-Luxury Intel
+              </p>
             </div>
           )}
         </div>
@@ -141,11 +143,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                     onClick={() => setMobileNavOpen(false)}
                     className={({ isActive }) =>
                       cn(
-                        'flex items-center rounded-lg py-2 text-sm font-medium transition-colors duration-150',
+                        'flex items-center rounded-[3px] py-2 text-sm font-medium transition-colors duration-150',
                         isCompact ? 'justify-center px-2' : 'gap-2.5 px-3',
                         isActive
-                          ? 'border border-teal/40 bg-[var(--mm-teal-soft)] text-text-primary'
-                          : 'border border-transparent text-text-secondary hover:bg-surface-elevated hover:text-text-primary',
+                          ? 'border border-deep-blue border-l-2 border-l-cobalt bg-surface text-text-primary'
+                          : 'border border-transparent text-text-secondary hover:bg-surface/70 hover:text-text-primary',
                       )
                     }
                   >

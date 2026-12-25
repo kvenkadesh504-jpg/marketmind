@@ -10,7 +10,7 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const variantClasses: Record<CardVariant, string> = {
-  default: 'bg-surface border border-deep-blue',
+  default: 'bg-surface border border-deep-blue shadow-[0_1px_2px_rgba(23,28,38,0.04)]',
   navy: 'bg-navy border border-deep-blue',
   interactive:
     'bg-surface border border-deep-blue transition-colors duration-150 hover:border-[var(--mm-border-strong)] hover:bg-surface-elevated',
@@ -32,7 +32,7 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={cn('rounded-xl', variantClasses[variant], paddingClasses[padding], className)}
+      className={cn('rounded-[4px]', variantClasses[variant], paddingClasses[padding], className)}
       {...props}
     >
       {children}
@@ -41,20 +41,20 @@ export function Card({
 }
 
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col gap-1.5', className)} {...props} />;
+  return <div className={cn('flex flex-col gap-1', className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn('text-base font-semibold tracking-tight text-text-primary', className)}
+      className={cn('font-display text-lg font-medium tracking-tight text-text-primary', className)}
       {...props}
     />
   );
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('text-sm text-text-secondary', className)} {...props} />;
+  return <p className={cn('text-xs leading-relaxed text-text-secondary', className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

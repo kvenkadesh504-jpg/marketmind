@@ -1,8 +1,9 @@
 export const CHART_THEME = {
   colors: {
-    primary: 'var(--mm-teal)',
-    secondary: 'var(--mm-violet)',
-    tertiary: 'var(--mm-amber)',
+    primary: '#344B82',
+    secondary: '#91A9CF',
+    tertiary: '#A6BFAF',
+    accent: '#C58B70',
     neutral: 'var(--mm-text-secondary)',
     grid: 'var(--mm-chart-grid)',
     axisText: 'var(--mm-chart-axis)',

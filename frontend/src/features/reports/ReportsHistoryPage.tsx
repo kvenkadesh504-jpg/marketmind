@@ -170,6 +170,11 @@ export function ReportsHistoryPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
+        eyebrow={
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
+            Audit Trail &amp; Executive Brief
+          </span>
+        }
         title="Reports & History"
         description="Executive Campaign Intelligence Report from SQLite alongside searchable, filterable workflow execution history."
         actions={

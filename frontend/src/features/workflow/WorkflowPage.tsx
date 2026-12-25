@@ -221,6 +221,11 @@ export function WorkflowPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow={
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
+            LangGraph State Orchestration
+          </span>
+        }
         title="Interactive Agent Workflow"
         description="Live LangGraph state pipeline connecting all six specialized AI agents, the Campaign Planning Service, Brand Guard, and Human Approval checkpoint using actual backend execution_trace records."
         badge={

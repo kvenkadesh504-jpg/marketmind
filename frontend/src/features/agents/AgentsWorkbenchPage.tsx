@@ -154,6 +154,11 @@ export function AgentsWorkbenchPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow={
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
+            Six Specialized Agents
+          </span>
+        }
         title="Six-Agent Workbench"
         description="Inspect structured outputs, Brand Guard validation results, RAG citations, and sign-up governance rules produced by each LangGraph node."
         badge={

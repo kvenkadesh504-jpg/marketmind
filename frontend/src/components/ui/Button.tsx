@@ -15,21 +15,21 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-teal text-[#06201D] font-semibold border border-teal hover:bg-teal-hover hover:border-teal-hover',
+    'bg-cobalt text-[var(--mm-primary-fg)] font-medium border border-cobalt hover:bg-teal-hover hover:border-teal-hover',
   secondary:
-    'bg-surface-elevated text-text-primary border border-deep-blue hover:border-[var(--mm-border-strong)]',
+    'bg-surface-elevated text-text-primary border border-deep-blue hover:border-[var(--mm-border-strong)] hover:bg-navy',
   outline:
-    'bg-transparent text-text-primary border border-deep-blue hover:bg-surface-elevated hover:border-[var(--mm-border-strong)]',
+    'bg-transparent text-text-primary border border-[var(--mm-border-strong)] hover:bg-surface-elevated',
   ghost:
     'bg-transparent text-text-secondary border border-transparent hover:bg-surface-elevated hover:text-text-primary',
   danger:
-    'bg-[var(--mm-rose-soft)] text-[var(--mm-rose-text)] border border-rose/40 hover:border-rose/70',
+    'bg-[var(--mm-rose-soft)] text-[var(--mm-rose-text)] border border-rose/45 hover:border-rose',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-xs gap-1.5 rounded-md',
-  md: 'h-10 px-4 text-sm gap-2 rounded-lg',
-  lg: 'h-11 px-5 text-sm gap-2.5 rounded-lg',
+  sm: 'h-8 px-3 text-xs gap-1.5 rounded-[3px]',
+  md: 'h-9 px-4 text-sm gap-2 rounded-[3px]',
+  lg: 'h-11 px-6 text-sm gap-2.5 rounded-[3px]',
 };
 
 export function Button({
@@ -51,8 +51,8 @@ export function Button({
       type={type}
       disabled={isDisabled}
       className={cn(
-        'inline-flex items-center justify-center font-medium transition-colors duration-150',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
+        'inline-flex items-center justify-center font-medium tracking-[0.01em] transition-colors duration-150',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mm-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
         'disabled:opacity-50 disabled:pointer-events-none cursor-pointer',
         variantClasses[variant],
         sizeClasses[size],
@@ -61,7 +61,7 @@ export function Button({
       {...props}
     >
       {isLoading ? (
-        <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+        <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
       ) : (
         leftIcon && <span className="shrink-0 inline-flex items-center">{leftIcon}</span>
       )}

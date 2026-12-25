@@ -352,7 +352,7 @@ def render_budget_and_performance_charts(state: dict[str, Any]) -> None:
                             for b, p in zip(split_df["budget_inr"], split_df["share_pct"])
                         ],
                         textposition="auto",
-                        marker_color=["#7659DC", "#17B890", "#3B82F6"][: len(split_df)],
+                        marker_color=["#344B82", "#91A9CF", "#A6BFAF"][: len(split_df)],
                     )
                 ]
             )
@@ -360,9 +360,9 @@ def render_budget_and_performance_charts(state: dict[str, Any]) -> None:
                 height=290,
                 xaxis_title="Proposed Budget (₹)",
                 yaxis_title="",
-                paper_bgcolor="#151D30",
-                plot_bgcolor="#0B1020",
-                font=dict(color="#F8FAFC", family="Inter, sans-serif", size=12),
+                paper_bgcolor="#FFFFFF",
+                plot_bgcolor="#F4F3EF",
+                font=dict(color="#171C26", family="Inter, sans-serif", size=12),
                 margin=dict(l=16, r=20, t=20, b=32),
                 yaxis=dict(autorange="reversed"),
             )
@@ -388,13 +388,13 @@ def render_budget_and_performance_charts(state: dict[str, Any]) -> None:
                         name="Projected Registrations",
                         x=sim_df["channel"].tolist(),
                         y=sim_df["registrations"].tolist(),
-                        marker_color="#17B890",
+                        marker_color="#A6BFAF",
                     ),
                     go.Bar(
                         name="Estimated Leads (Enquiries)",
                         x=sim_df["channel"].tolist(),
                         y=sim_df["leads"].tolist(),
-                        marker_color="#7659DC",
+                        marker_color="#344B82",
                     ),
                 ]
             )
@@ -403,9 +403,9 @@ def render_budget_and_performance_charts(state: dict[str, Any]) -> None:
                 height=290,
                 xaxis_title="Channel",
                 yaxis_title="Count (Forecast / Estimated Results)",
-                paper_bgcolor="#151D30",
-                plot_bgcolor="#0B1020",
-                font=dict(color="#F8FAFC", family="Inter, sans-serif", size=12),
+                paper_bgcolor="#FFFFFF",
+                plot_bgcolor="#F4F3EF",
+                font=dict(color="#171C26", family="Inter, sans-serif", size=12),
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
                 margin=dict(l=16, r=16, t=36, b=32),
             )

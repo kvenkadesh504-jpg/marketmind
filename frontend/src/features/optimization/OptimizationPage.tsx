@@ -10,6 +10,11 @@ export function OptimizationPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow={
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
+            Experimentation &amp; Feedback
+          </span>
+        }
         title="Optimization Center"
         description="Advisory recommendations, A/B evidence guardrails (minimum 30 conversions per variant & 0.005 lift), and feedback to strategy. Recommendations never auto-publish or modify campaigns without approval."
         badge={

@@ -42,7 +42,7 @@ export function Modal({
       <div className="fixed inset-0 bg-canvas/75" onClick={onClose} aria-hidden="true" />
       <div
         className={cn(
-          'relative z-10 flex w-full max-w-lg flex-col gap-4 rounded-xl border border-deep-blue bg-surface p-6 shadow-xl',
+          'relative z-10 flex w-full max-w-lg flex-col gap-4 rounded-[4px] border border-deep-blue bg-surface p-6 shadow-xl',
           className,
         )}
       >

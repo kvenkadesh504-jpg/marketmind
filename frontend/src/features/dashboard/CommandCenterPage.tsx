@@ -19,6 +19,11 @@ export function CommandCenterPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
+        eyebrow={
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
+            Neo-Luxury Intelligence · Executive Overview
+          </span>
+        }
         title="Enterprise Dashboard"
         description="Orchestrate MarketMind AI's six specialized LangGraph agents, Campaign Planning Service, Brand Guard, and Human Approval checkpoints with strict Forecast vs. Actuals separation."
         badge={

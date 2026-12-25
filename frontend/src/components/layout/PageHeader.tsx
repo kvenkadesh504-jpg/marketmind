@@ -34,7 +34,9 @@ export function PageHeader({
           </div>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight text-text-primary">{title}</h1>
+          <h1 className="font-display text-3xl font-medium tracking-[-0.02em] text-text-primary sm:text-[2.1rem] sm:leading-tight">
+            {title}
+          </h1>
           {badge}
         </div>
         {description && <p className="max-w-3xl text-sm text-text-secondary">{description}</p>}

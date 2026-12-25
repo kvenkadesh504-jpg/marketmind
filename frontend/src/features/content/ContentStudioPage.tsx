@@ -100,6 +100,11 @@ export function ContentStudioPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow={
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
+            Creative &amp; Brand Guard
+          </span>
+        }
         title="Content Studio"
         description="Search and inspect single-variable A/B creative variants, approved CTAs, and deterministic Brand Guard compliance audits."
         badge={

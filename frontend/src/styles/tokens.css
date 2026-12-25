@@ -1,100 +1,125 @@
 :root,
-[data-theme='dark'] {
-  /* Official MarketMind AI Enterprise Palette — Dark (Default) */
-  --mm-bg: #101827;
-  --mm-navy: #0c1320;
-  --mm-surface: #17243a;
-  --mm-surface-elevated: #1e2f4a;
-  --mm-deep-blue: #263956;
+[data-theme='light'] {
+  /* NEO-LUXURY INTELLIGENCE — Porcelain Atelier (Light Default) */
+  --mm-bg: #f4f3ef;
+  --mm-navy: #ebe9e2;
+  --mm-surface: #ffffff;
+  --mm-surface-elevated: #faf9f6;
+  --mm-deep-blue: #d6d3c8;
 
-  /* Accent & Semantic Colors */
-  --mm-teal: #19c6b4;
-  --mm-teal-hover: #14b0a0;
-  --mm-teal-soft: rgba(25, 198, 180, 0.14);
-  --mm-violet: #8b78f6;
-  --mm-violet-hover: #7a66ea;
-  --mm-violet-soft: rgba(139, 120, 246, 0.14);
-  --mm-emerald: #19c6b4;
-  --mm-amber: #e8b65a;
-  --mm-amber-soft: rgba(232, 182, 90, 0.14);
-  --mm-rose: #f06a7c;
-  --mm-rose-soft: rgba(240, 106, 124, 0.14);
+  /* Brand & Architectural Accents */
+  --mm-cobalt: #344b82;
+  --mm-cobalt-hover: #293c69;
+  --mm-mist: #91a9cf;
+  --mm-sage: #a6bfaf;
+  --mm-terracotta: #c58b70;
 
-  /* Badge readable text colors */
-  --mm-teal-text: #5eead4;
-  --mm-violet-text: #c4b8fd;
-  --mm-amber-text: #f5d38c;
-  --mm-rose-text: #fda4af;
+  /* Semantic Aliases mapped for all 10 routes */
+  --mm-teal: #344b82;
+  --mm-teal-hover: #293c69;
+  --mm-teal-soft: rgba(52, 75, 130, 0.09);
+  --mm-emerald: #3d6b52;
+  --mm-sage-soft: rgba(166, 191, 175, 0.28);
+  --mm-violet: #61538a;
+  --mm-violet-hover: #4e4270;
+  --mm-violet-soft: rgba(97, 83, 138, 0.1);
+  --mm-amber: #a87532;
+  --mm-amber-soft: rgba(197, 139, 112, 0.16);
+  --mm-rose: #9c4a47;
+  --mm-rose-soft: rgba(156, 74, 71, 0.11);
 
-  /* Typography Colors */
-  --mm-text-primary: #f1f5f9;
-  --mm-text-secondary: #a8b7cc;
-  --mm-text-muted: #7f91ac;
+  /* Accessible Contrast Text Colors */
+  --mm-teal-text: #273966;
+  --mm-sage-text: #2a4d3a;
+  --mm-violet-text: #4a3f6e;
+  --mm-amber-text: #7a4c28;
+  --mm-rose-text: #7c3330;
 
-  /* Borders & Focus */
-  --mm-border-subtle: #263956;
-  --mm-border-strong: #385077;
-  --mm-focus-ring: #19c6b4;
+  /* Editorial Ink Hierarchy */
+  --mm-text-primary: #171c26;
+  --mm-text-secondary: #4c5565;
+  --mm-text-muted: #707988;
+
+  /* Hairline Borders & Focus */
+  --mm-border-subtle: #d6d3c8;
+  --mm-border-strong: #b8b3a5;
+  --mm-focus-ring: #344b82;
+
+  /* Subtle Button Text on Primary Cobalt */
+  --mm-primary-fg: #f4f3ef;
 
   /* Chart Surfaces */
-  --mm-chart-grid: #263956;
-  --mm-chart-axis: #a8b7cc;
-  --mm-tooltip-bg: #0c1320;
+  --mm-chart-grid: #e3e0d7;
+  --mm-chart-axis: #4c5565;
+  --mm-tooltip-bg: #ffffff;
 
   /* Typography Families */
+  --mm-font-display: 'Newsreader', Georgia, Cambria, serif;
   --mm-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --mm-font-mono:
     'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Radii */
-  --mm-radius-sm: 0.375rem;
-  --mm-radius-md: 0.5rem;
-  --mm-radius-lg: 0.75rem;
-  --mm-radius-xl: 1rem;
-  color-scheme: dark;
+  /* Controlled Swiss / Neo-Brutalist Radii */
+  --mm-radius-sm: 0.125rem;
+  --mm-radius-md: 0.25rem;
+  --mm-radius-lg: 0.375rem;
+  --mm-radius-xl: 0.375rem;
+  color-scheme: light;
 }
 
-[data-theme='light'] {
-  /* Official MarketMind AI Enterprise Palette — Light */
-  --mm-bg: #f4f7fb;
-  --mm-navy: #ffffff;
-  --mm-surface: #ffffff;
-  --mm-surface-elevated: #edf2f8;
-  --mm-deep-blue: #d6dfec;
+[data-theme='dark'] {
+  /* NEO-LUXURY INTELLIGENCE — Carbon Atelier (Dark) */
+  --mm-bg: #171c26;
+  --mm-navy: #12161e;
+  --mm-surface: #1e2431;
+  --mm-surface-elevated: #252d3c;
+  --mm-deep-blue: #30394b;
 
-  /* Accent & Semantic Colors (accessible contrast on white) */
-  --mm-teal: #0f9b8d;
-  --mm-teal-hover: #0c8276;
-  --mm-teal-soft: rgba(15, 155, 141, 0.12);
-  --mm-violet: #6d55e0;
-  --mm-violet-hover: #5b43cf;
-  --mm-violet-soft: rgba(109, 85, 224, 0.11);
-  --mm-emerald: #0f9b8d;
-  --mm-amber: #b7791f;
-  --mm-amber-soft: rgba(183, 121, 31, 0.12);
-  --mm-rose: #c5304f;
-  --mm-rose-soft: rgba(197, 48, 79, 0.11);
+  /* Brand & Architectural Accents */
+  --mm-cobalt: #91a9cf;
+  --mm-cobalt-hover: #a7bcdb;
+  --mm-mist: #91a9cf;
+  --mm-sage: #a6bfaf;
+  --mm-terracotta: #c58b70;
 
-  /* Badge readable text colors */
-  --mm-teal-text: #0b6e64;
-  --mm-violet-text: #523bbf;
-  --mm-amber-text: #8c5a0f;
-  --mm-rose-text: #9b1c36;
+  /* Semantic Aliases */
+  --mm-teal: #91a9cf;
+  --mm-teal-hover: #a7bcdb;
+  --mm-teal-soft: rgba(145, 169, 207, 0.14);
+  --mm-emerald: #a6bfaf;
+  --mm-sage-soft: rgba(166, 191, 175, 0.14);
+  --mm-violet: #a69ac7;
+  --mm-violet-hover: #b8add6;
+  --mm-violet-soft: rgba(166, 154, 199, 0.14);
+  --mm-amber: #c58b70;
+  --mm-amber-soft: rgba(197, 139, 112, 0.16);
+  --mm-rose: #d9827e;
+  --mm-rose-soft: rgba(217, 130, 126, 0.15);
 
-  /* Typography Colors */
-  --mm-text-primary: #101827;
-  --mm-text-secondary: #43536b;
-  --mm-text-muted: #64748b;
+  /* Accessible Contrast Text Colors */
+  --mm-teal-text: #b8cae6;
+  --mm-sage-text: #bfd4c6;
+  --mm-violet-text: #c9bfe0;
+  --mm-amber-text: #dfb097;
+  --mm-rose-text: #e8a7a4;
 
-  /* Borders & Focus */
-  --mm-border-subtle: #d6dfec;
-  --mm-border-strong: #b4c2d8;
-  --mm-focus-ring: #0f9b8d;
+  /* Editorial Ink Hierarchy */
+  --mm-text-primary: #f4f3ef;
+  --mm-text-secondary: #a9b2c1;
+  --mm-text-muted: #7f899c;
+
+  /* Hairline Borders & Focus */
+  --mm-border-subtle: #30394b;
+  --mm-border-strong: #465269;
+  --mm-focus-ring: #91a9cf;
+
+  /* Primary Button Ink */
+  --mm-primary-fg: #12161e;
 
   /* Chart Surfaces */
-  --mm-chart-grid: #dce4f0;
-  --mm-chart-axis: #43536b;
-  --mm-tooltip-bg: #ffffff;
+  --mm-chart-grid: #293142;
+  --mm-chart-axis: #a9b2c1;
+  --mm-tooltip-bg: #12161e;
 
-  color-scheme: light;
+  color-scheme: dark;
 }

@@ -19,6 +19,11 @@ export function WorkspacePage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow={
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
+            Briefing &amp; Discovery
+          </span>
+        }
         title="AI Marketing Workspace"
         description="Draft a campaign brief, launch the multi-agent LangGraph workflow, and review upstream Market Research, Customer Intelligence, and Marketing Strategy outputs."
         actions={

@@ -17,12 +17,12 @@ const statusConfig: Record<
   active: {
     defaultLabel: 'Active',
     dotClass: 'bg-emerald',
-    textClass: 'text-[var(--mm-teal-text)]',
+    textClass: 'text-[var(--mm-sage-text)]',
   },
   completed: {
     defaultLabel: 'Completed',
     dotClass: 'bg-emerald',
-    textClass: 'text-[var(--mm-teal-text)]',
+    textClass: 'text-[var(--mm-sage-text)]',
   },
   queued: {
     defaultLabel: 'Queued',
@@ -36,7 +36,7 @@ const statusConfig: Record<
   },
   warning: {
     defaultLabel: 'Attention',
-    dotClass: 'bg-amber',
+    dotClass: 'bg-terracotta',
     textClass: 'text-[var(--mm-amber-text)]',
   },
   error: {

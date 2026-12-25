@@ -29,7 +29,7 @@ from dashboard import (  # noqa: E402
 )
 
 st.set_page_config(
-    page_title="MarketMind AI — Enterprise AI Marketing Command Center",
+    page_title="MarketMind AI — Neo-Luxury Intelligence",
     page_icon=":material/hub:",
     layout="wide",
 )

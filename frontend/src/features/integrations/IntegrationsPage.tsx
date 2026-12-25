@@ -62,6 +62,11 @@ export function IntegrationsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow={
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
+            Connectivity &amp; Boundaries
+          </span>
+        }
         title="Integration Center"
         description="Live backend integration flags fetched from GET /api/v1/health. API credentials remain exclusively on the server and are never exposed here."
         badge={

@@ -94,6 +94,11 @@ export function AnalyticsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        eyebrow={
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
+            Forecast vs. Verified Actuals
+          </span>
+        }
         title="Analytics & Data Provenance"
         description="Queries GET /api/v1/workflows/{run_id}/analytics with strict separation between Forecast / Estimated Results (SIMULATED) and Verified Actuals (REAL)."
         actions={
