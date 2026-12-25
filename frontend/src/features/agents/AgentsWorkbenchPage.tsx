@@ -342,7 +342,7 @@ export function AgentsWorkbenchPage() {
                     caption="Creative ad variants"
                     columns={variantColumns}
                     data={activeRun.content_output.variants ?? []}
-                    getRowKey={(r) => r.ad_variant}
+                    getRowKey={(r, idx) => `${r.ab_pair_id}-${r.ad_variant}-${idx}`}
                   />
                 </CardContent>
               </Card>
@@ -375,7 +375,7 @@ export function AgentsWorkbenchPage() {
                     caption="Brand Guard check items"
                     columns={guardColumns}
                     data={activeRun.brand_guard_output.checks ?? []}
-                    getRowKey={(r) => r.ad_variant}
+                    getRowKey={(r, idx) => `${r.ad_variant}-${idx}`}
                   />
                 </CardContent>
               </Card>

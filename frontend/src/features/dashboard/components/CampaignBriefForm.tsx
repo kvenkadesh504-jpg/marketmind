@@ -82,8 +82,11 @@ export function CampaignBriefForm() {
           <div>
             <CardTitle>Campaign Brief &amp; LangGraph Orchestration</CardTitle>
             <CardDescription>
-              Pre-populated from FastAPI `/api/v1/business-profile/default`. Submitting triggers
-              `POST /api/v1/workflows/run` and persists to SQLite.
+              Pre-populated from FastAPI{' '}
+              <code className="font-mono text-text-primary">/api/v1/business-profile/default</code>.
+              Submitting triggers{' '}
+              <code className="font-mono text-text-primary">POST /api/v1/workflows/run</code> and
+              persists to SQLite.
             </CardDescription>
           </div>
           <Badge variant="violet">Sample Business Profile</Badge>

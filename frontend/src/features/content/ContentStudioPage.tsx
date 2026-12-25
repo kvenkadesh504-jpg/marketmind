@@ -16,6 +16,12 @@ import {
 } from '@/components/ui';
 import type { ApiBrandGuardCheckItem, ApiContentVariant } from '@/types';
 
+interface IndexedVariantRow extends ApiContentVariant {
+  rowIndex: number;
+  guardDecision: ApiBrandGuardCheckItem['decision'];
+  guardReasons: string[];
+}
+
 const guardColumns: readonly DataTableColumn<ApiBrandGuardCheckItem>[] = [
   { key: 'variant', header: 'Variant', numeric: true, render: (r) => r.ad_variant },
   {
@@ -36,34 +42,41 @@ export function ContentStudioPage() {
   const { activeRun } = useWorkflow();
   const guard = activeRun?.brand_guard_output;
   const variants = useMemo(() => activeRun?.content_output.variants ?? [], [activeRun]);
+  const checks = useMemo(() => guard?.checks ?? [], [guard]);
   const [searchQuery, setSearchQuery] = useState('');
   const [guardFilter, setGuardFilter] = useState<string>('ALL');
-  const [inspectVariant, setInspectVariant] = useState<ApiContentVariant | null>(null);
+  const [inspectVariant, setInspectVariant] = useState<IndexedVariantRow | null>(null);
 
-  const checkByVariant = useMemo(() => {
-    const map = new Map<string, ApiBrandGuardCheckItem>();
-    for (const chk of guard?.checks ?? []) {
-      map.set(chk.ad_variant, chk);
-    }
-    return map;
-  }, [guard]);
+  // Align Brand Guard checks positionally (same order emitted by backend) so duplicate LLM labels
+  // like "A"/"B" across separate A/B pairs never collide or display stale decisions.
+  const indexedVariants = useMemo<IndexedVariantRow[]>(() => {
+    return variants.map((v, idx) => {
+      const check = checks[idx] ?? checks.find((c) => c.ad_variant === v.ad_variant);
+      return {
+        ...v,
+        rowIndex: idx,
+        guardDecision: check?.decision ?? 'REVIEW',
+        guardReasons: check?.reasons ?? ['Pending Brand Guard validation.'],
+      };
+    });
+  }, [variants, checks]);
 
   const filteredVariants = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return variants.filter((v) => {
-      const decision = checkByVariant.get(v.ad_variant)?.decision ?? 'REVIEW';
-      const matchesDecision = guardFilter === 'ALL' || decision === guardFilter;
+    return indexedVariants.filter((v) => {
+      const matchesDecision = guardFilter === 'ALL' || v.guardDecision === guardFilter;
       const matchesQuery =
         !q ||
         v.ad_variant.toLowerCase().includes(q) ||
+        v.ab_pair_id.toLowerCase().includes(q) ||
         v.headline.toLowerCase().includes(q) ||
         v.body_copy.toLowerCase().includes(q) ||
         v.cta.toLowerCase().includes(q);
       return matchesDecision && matchesQuery;
     });
-  }, [variants, checkByVariant, searchQuery, guardFilter]);
+  }, [indexedVariants, searchQuery, guardFilter]);
 
-  const variantColumns: readonly DataTableColumn<ApiContentVariant>[] = [
+  const variantColumns: readonly DataTableColumn<IndexedVariantRow>[] = [
     {
       key: 'variant',
       header: 'Variant',
@@ -78,12 +91,19 @@ export function ContentStudioPage() {
     {
       key: 'guard',
       header: 'Guard',
-      render: (r) => {
-        const d = checkByVariant.get(r.ad_variant)?.decision ?? 'REVIEW';
-        return (
-          <Badge variant={d === 'PASS' ? 'teal' : d === 'REJECT' ? 'danger' : 'warning'}>{d}</Badge>
-        );
-      },
+      render: (r) => (
+        <Badge
+          variant={
+            r.guardDecision === 'PASS'
+              ? 'teal'
+              : r.guardDecision === 'REJECT'
+                ? 'danger'
+                : 'warning'
+          }
+        >
+          {r.guardDecision}
+        </Badge>
+      ),
     },
     {
       key: 'inspect',
@@ -197,7 +217,7 @@ export function ContentStudioPage() {
                 caption="Creative ad variants"
                 columns={variantColumns}
                 data={filteredVariants}
-                getRowKey={(r) => r.ad_variant}
+                getRowKey={(r, idx) => `${r.ab_pair_id}-${r.ad_variant}-${r.rowIndex ?? idx}`}
                 emptyTitle="No matching creative variants"
                 emptyDescription="Adjust your search query or Brand Guard filter."
               />
@@ -216,8 +236,8 @@ export function ContentStudioPage() {
               <DataTable
                 caption="Brand Guard validation results"
                 columns={guardColumns}
-                data={guard?.checks ?? []}
-                getRowKey={(r) => r.ad_variant}
+                data={checks}
+                getRowKey={(r, idx) => `${r.ad_variant}-${idx}`}
               />
             </CardContent>
           </Card>
@@ -261,16 +281,12 @@ export function ContentStudioPage() {
                 <Badge variant="violet">A/B Variable: {inspectVariant.changed_variable}</Badge>
               </div>
             </div>
-            {checkByVariant.get(inspectVariant.ad_variant) && (
-              <div className="rounded-lg border border-deep-blue bg-surface-elevated p-3 text-xs">
-                <p className="font-semibold text-text-primary">
-                  Brand Guard: {checkByVariant.get(inspectVariant.ad_variant)?.decision}
-                </p>
-                <p className="mt-1 text-text-secondary">
-                  {checkByVariant.get(inspectVariant.ad_variant)?.reasons.join(' ')}
-                </p>
-              </div>
-            )}
+            <div className="rounded-lg border border-deep-blue bg-surface-elevated p-3 text-xs">
+              <p className="font-semibold text-text-primary">
+                Brand Guard: {inspectVariant.guardDecision}
+              </p>
+              <p className="mt-1 text-text-secondary">{inspectVariant.guardReasons.join(' ')}</p>
+            </div>
           </div>
         )}
       </Modal>

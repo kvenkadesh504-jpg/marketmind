@@ -89,8 +89,12 @@ export function BudgetAndChannelCharts() {
                   <CartesianGrid stroke={CHART_THEME.colors.grid} strokeDasharray="3 3" />
                   <XAxis
                     dataKey="channel"
+                    interval={0}
                     stroke={CHART_THEME.colors.axisText}
-                    tick={{ fill: CHART_THEME.colors.axisText, fontSize: 12 }}
+                    tick={{ fill: CHART_THEME.colors.axisText, fontSize: 11 }}
+                    tickFormatter={(val: string) =>
+                      val.length > 20 ? `${val.slice(0, 18)}…` : val
+                    }
                   />
                   <YAxis
                     stroke={CHART_THEME.colors.axisText}

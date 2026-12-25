@@ -182,7 +182,7 @@ function resolveNodeStatus(
 export function WorkflowPage() {
   const { notify } = useToast();
   const { activeRun, runs, loadRun, isSubmittingApproval, submitApproval } = useWorkflow();
-  const [selectedId, setSelectedId] = useState<string>('planning');
+  const [selectedId, setSelectedId] = useState<string>('research');
   const [note, setNote] = useState('');
   const [confirmRejectOpen, setConfirmRejectOpen] = useState(false);
 

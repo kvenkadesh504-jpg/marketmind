@@ -59,4 +59,24 @@
     background-color: var(--mm-teal-soft);
     color: var(--mm-text-primary);
   }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--mm-border-strong) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--mm-bg);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--mm-border-strong);
+    border-radius: 4px;
+    border: 2px solid var(--mm-bg);
+  }
 }

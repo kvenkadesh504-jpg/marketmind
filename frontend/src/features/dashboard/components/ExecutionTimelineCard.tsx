@@ -76,8 +76,8 @@ export function ExecutionTimelineCard() {
           <div>
             <CardTitle>LangGraph Execution Timeline</CardTitle>
             <CardDescription>
-              Actual state transitions recorded by the backend supervisor (`run_id:{' '}
-              {activeRun.run_id}`).
+              Actual state transitions recorded by the backend supervisor (
+              <code className="font-mono text-text-primary">run_id: {activeRun.run_id}</code>).
             </CardDescription>
           </div>
           <Badge variant="neutral">{rows.length} stages</Badge>
