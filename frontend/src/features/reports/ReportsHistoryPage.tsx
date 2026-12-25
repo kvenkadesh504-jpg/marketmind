@@ -101,7 +101,15 @@ export function ReportsHistoryPage() {
       key: 'status',
       header: 'Workflow',
       render: (r) => (
-        <Badge variant={r.workflow_status === 'COMPLETED' ? 'emerald' : 'warning'}>
+        <Badge
+          variant={
+            r.workflow_status === 'COMPLETED'
+              ? 'emerald'
+              : r.workflow_status === 'FAILED'
+                ? 'danger'
+                : 'warning'
+          }
+        >
           {r.workflow_status}
         </Badge>
       ),
@@ -155,7 +163,15 @@ export function ReportsHistoryPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Badge variant="violet">{report.data_label}</Badge>
-                <Badge variant={report.brand_guard_status === 'PASS' ? 'emerald' : 'warning'}>
+                <Badge
+                  variant={
+                    report.brand_guard_status === 'PASS'
+                      ? 'emerald'
+                      : report.brand_guard_status === 'REJECT'
+                        ? 'danger'
+                        : 'warning'
+                  }
+                >
                   Brand Guard: {report.brand_guard_status}
                 </Badge>
                 <Badge variant={report.approval_status === 'APPROVED' ? 'emerald' : 'warning'}>
