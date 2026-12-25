@@ -1,7 +1,11 @@
 # MarketMind AI — Project Overview
 
 ## 1. Purpose
-**MarketMind AI** is a multi-agent Generative AI Marketing Intelligence Platform that takes one structured business campaign brief and orchestrates **six specialized AI agents** through a governed LangGraph workflow to research the market, model target personas, design channel strategy, draft brand-aligned creative variants, simulate campaign execution, and synthesize KPI analytics & optimization feedback.
+**Official Academic Project Title:** *Multi-Agent GenAI Framework for Autonomous Marketing Strategy, Campaign Execution & Performance Analytics*
+
+**Application Name:** **MarketMind AI**
+
+MarketMind AI is a multi-agent Generative AI Marketing Intelligence Platform that takes one structured business campaign brief and orchestrates **six specialized AI agents** through a governed LangGraph workflow to research the market, model target personas, design channel strategy, draft brand-aligned creative variants, simulate campaign execution, and synthesize KPI analytics & optimization feedback.
 
 ## 2. Problem Statement
 Small and mid-sized educational businesses often lack coordinated marketing teams capable of running structured market research, persona modeling, A/B-tested copywriting, brand compliance review, budget feasibility analysis, and KPI reporting from a single brief. Manual workflows also risk unverified claims (job/salary guarantees), premature A/B winners, and blurred lines between forecasts and verified actual outcomes.

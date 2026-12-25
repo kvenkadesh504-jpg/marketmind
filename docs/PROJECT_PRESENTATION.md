@@ -1,7 +1,9 @@
 # MarketMind AI — Project Presentation
 
 ## 1. Project Title
-**MarketMind AI — Enterprise Multi-Agent Generative AI Marketing Intelligence Platform**
+**Multi-Agent GenAI Framework for Autonomous Marketing Strategy, Campaign Execution & Performance Analytics**
+
+**Application Name:** MarketMind AI
 
 ## 2. Problem Statement
 Educational and growing businesses struggle to coordinate market research, persona modeling, budget planning, compliant ad copywriting, A/B testing, and KPI analytics quickly and safely. Manual processes risk exaggerated claims (guaranteed jobs/salaries), premature A/B winners, and confusion between modeled forecasts and verified real results.
