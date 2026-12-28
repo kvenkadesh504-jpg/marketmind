@@ -77,7 +77,7 @@ def render_data_separation_banner(state: dict[str, Any] | None) -> None:
             )
         else:
             st.caption(
-                "Sample Business Profile (CodeUp Academy, Coimbatore) is loaded for Campaign Preview. "
+                "Enter your business details to launch a Campaign Preview workflow. "
                 "Verified live campaign spend and external ad publishing are disabled."
             )
 
@@ -246,8 +246,8 @@ def render_kpi_cards(state: dict[str, Any]) -> None:
     """Display KPI cards for Registrations, CTR, Conversion Rate, CPL, and ROAS."""
     analytics = state.get("analytics_output") or {}
     kpis = analytics.get("kpis") or []
-    duration = int(state.get("campaign_duration_days", CODEUP_DEFAULT_INPUT.campaign_duration_days))
-    target_regs = int(state.get("target_registrations", CODEUP_DEFAULT_INPUT.target_registrations))
+    duration = int(state.get("campaign_duration_days", 30))
+    target_regs = int(state.get("target_registrations", 100))
 
     st.subheader("Campaign KPI scorecard", icon=":material/speed:")
 
@@ -352,7 +352,7 @@ def render_budget_and_performance_charts(state: dict[str, Any]) -> None:
                             for b, p in zip(split_df["budget_inr"], split_df["share_pct"])
                         ],
                         textposition="auto",
-                        marker_color=["#344B82", "#91A9CF", "#A6BFAF"][: len(split_df)],
+                        marker_color=["#B65338", "#D98B68", "#202124"][: len(split_df)],
                     )
                 ]
             )
@@ -360,9 +360,9 @@ def render_budget_and_performance_charts(state: dict[str, Any]) -> None:
                 height=290,
                 xaxis_title="Proposed Budget (₹)",
                 yaxis_title="",
-                paper_bgcolor="#FFFFFF",
-                plot_bgcolor="#F4F3EF",
-                font=dict(color="#171C26", family="Inter, sans-serif", size=12),
+                paper_bgcolor="#FCF9F4",
+                plot_bgcolor="#F5F0E7",
+                font=dict(color="#202124", family="Plus Jakarta Sans, sans-serif", size=12),
                 margin=dict(l=16, r=20, t=20, b=32),
                 yaxis=dict(autorange="reversed"),
             )
@@ -388,13 +388,13 @@ def render_budget_and_performance_charts(state: dict[str, Any]) -> None:
                         name="Projected Registrations",
                         x=sim_df["channel"].tolist(),
                         y=sim_df["registrations"].tolist(),
-                        marker_color="#A6BFAF",
+                        marker_color="#D98B68",
                     ),
                     go.Bar(
                         name="Estimated Leads (Enquiries)",
                         x=sim_df["channel"].tolist(),
                         y=sim_df["leads"].tolist(),
-                        marker_color="#344B82",
+                        marker_color="#B65338",
                     ),
                 ]
             )
@@ -403,9 +403,9 @@ def render_budget_and_performance_charts(state: dict[str, Any]) -> None:
                 height=290,
                 xaxis_title="Channel",
                 yaxis_title="Count (Forecast / Estimated Results)",
-                paper_bgcolor="#FFFFFF",
-                plot_bgcolor="#F4F3EF",
-                font=dict(color="#171C26", family="Inter, sans-serif", size=12),
+                paper_bgcolor="#FCF9F4",
+                plot_bgcolor="#F5F0E7",
+                font=dict(color="#202124", family="Plus Jakarta Sans, sans-serif", size=12),
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
                 margin=dict(l=16, r=16, t=36, b=32),
             )
@@ -670,13 +670,13 @@ def render_final_report(state: dict[str, Any]) -> None:
 
     st.subheader("Campaign Intelligence Report", icon=":material/summarize:")
     with st.card(
-        f"{report.get('business_name', 'CodeUp Academy')} — Campaign Intelligence Report",
+        f"{report.get('business_name', 'Business')} — Campaign Intelligence Report",
         icon=":material/description:",
         caption=f"{report.get('location', '')} · {report.get('campaign_duration_days', 30)} days · ₹{float(report.get('total_budget', 0)):,.0f}",
         border=True,
     ):
         with st.container(horizontal=True, vertical_alignment="center"):
-            st.badge("Sample Business Profile", color="violet")
+            st.badge("Business Input", color="violet")
             st.badge("Forecast / Estimated Results", color="blue")
             _, wf_color = _status_badge(str(report.get("workflow_status", "")))
             st.badge(f"Workflow: {report.get('workflow_status', '')}", color=wf_color)

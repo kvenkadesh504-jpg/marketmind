@@ -1,5 +1,6 @@
 export type ApiDataLabel =
   | 'Sample Business Profile'
+  | 'Unverified Baseline'
   | 'Forecast / Estimated Results'
   | 'Campaign Intelligence Report'
   | 'Verified Actuals';

@@ -39,16 +39,16 @@ export function Modal({
       aria-modal="true"
       aria-labelledby="modal-title"
     >
-      <div className="fixed inset-0 bg-canvas/75" onClick={onClose} aria-hidden="true" />
+      <div className="fixed inset-0 bg-[#202124]/55" onClick={onClose} aria-hidden="true" />
       <div
         className={cn(
-          'relative z-10 flex w-full max-w-lg flex-col gap-4 rounded-[4px] border border-deep-blue bg-surface p-6 shadow-xl',
+          'relative z-10 flex w-full max-w-lg flex-col gap-4 rounded-[6px] border border-deep-blue bg-surface p-6 shadow-xl',
           className,
         )}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 id="modal-title" className="text-base font-semibold text-text-primary">
+            <h2 id="modal-title" className="font-display text-lg font-semibold text-text-primary">
               {title}
             </h2>
             {description && <p className="mt-1 text-sm text-text-secondary">{description}</p>}

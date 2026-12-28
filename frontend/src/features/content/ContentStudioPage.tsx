@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
@@ -120,11 +120,6 @@ export function ContentStudioPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
-            Creative &amp; Brand Guard
-          </span>
-        }
         title="Content Studio"
         description="Search and inspect single-variable A/B creative variants, approved CTAs, and deterministic Brand Guard compliance audits."
         badge={
@@ -132,7 +127,7 @@ export function ContentStudioPage() {
             <Badge
               variant={
                 guard.overall_status === 'PASS'
-                  ? 'teal'
+                  ? 'lime'
                   : guard.overall_status === 'REJECT'
                     ? 'danger'
                     : 'warning'
@@ -156,25 +151,29 @@ export function ContentStudioPage() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-3.5 sm:grid-cols-3">
-            <Card padding="sm">
-              <span className="text-xs font-medium text-text-secondary">Passed Variants</span>
-              <p className="mt-1.5 font-mono text-2xl font-semibold text-text-primary">
-                {guard?.passed_count ?? 0}
-              </p>
-            </Card>
-            <Card padding="sm">
-              <span className="text-xs font-medium text-text-secondary">Review Required</span>
-              <p className="mt-1.5 font-mono text-2xl font-semibold text-[var(--mm-amber-text)]">
-                {guard?.review_count ?? 0}
-              </p>
-            </Card>
-            <Card padding="sm">
-              <span className="text-xs font-medium text-text-secondary">Rejected (Hard Block)</span>
-              <p className="mt-1.5 font-mono text-2xl font-semibold text-[var(--mm-rose-text)]">
-                {guard?.rejected_count ?? 0}
-              </p>
-            </Card>
+          <div className="overflow-hidden rounded-[6px] border border-deep-blue bg-surface">
+            <div className="grid divide-y divide-deep-blue sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <div className="p-4">
+                <span className="text-xs font-medium text-text-secondary">Passed Variants</span>
+                <p className="mt-1.5 font-mono text-2xl font-semibold text-text-primary">
+                  {guard?.passed_count ?? 0}
+                </p>
+              </div>
+              <div className="p-4">
+                <span className="text-xs font-medium text-text-secondary">Review Required</span>
+                <p className="mt-1.5 font-mono text-2xl font-semibold text-[var(--mm-amber-text)]">
+                  {guard?.review_count ?? 0}
+                </p>
+              </div>
+              <div className="p-4">
+                <span className="text-xs font-medium text-text-secondary">
+                  Rejected (Hard Block)
+                </span>
+                <p className="mt-1.5 font-mono text-2xl font-semibold text-[var(--mm-rose-text)]">
+                  {guard?.rejected_count ?? 0}
+                </p>
+              </div>
+            </div>
           </div>
 
           <Card>
@@ -190,25 +189,35 @@ export function ContentStudioPage() {
                   <div className="relative">
                     <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
                     <input
+                      id="content-search"
+                      name="content-search"
                       type="search"
                       aria-label="Search creative variants"
                       placeholder="Search copy or CTA..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="h-9 w-52 rounded-lg border border-deep-blue bg-navy pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-teal"
+                      className="h-9 w-full sm:w-52 rounded-[4px] border border-deep-blue bg-surface pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/20"
                     />
                   </div>
-                  <select
-                    aria-label="Filter variants by Brand Guard status"
-                    value={guardFilter}
-                    onChange={(e) => setGuardFilter(e.target.value)}
-                    className="h-9 rounded-lg border border-deep-blue bg-navy pl-3 pr-8 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-teal"
-                  >
-                    <option value="ALL">All Decisions</option>
-                    <option value="PASS">PASS</option>
-                    <option value="REVIEW">REVIEW</option>
-                    <option value="REJECT">REJECT</option>
-                  </select>
+                  <div className="relative inline-flex items-center">
+                    <select
+                      id="content-guard-filter"
+                      name="content-guard-filter"
+                      aria-label="Filter variants by Brand Guard status"
+                      value={guardFilter}
+                      onChange={(e) => setGuardFilter(e.target.value)}
+                      className="h-9 appearance-none rounded-[4px] border border-deep-blue bg-surface pl-3 pr-9 text-xs text-text-primary focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/20 cursor-pointer"
+                    >
+                      <option value="ALL">All Decisions</option>
+                      <option value="PASS">PASS</option>
+                      <option value="REVIEW">REVIEW</option>
+                      <option value="REJECT">REJECT</option>
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-text-secondary"
+                      aria-hidden="true"
+                    />
+                  </div>
                 </div>
               </div>
             </CardHeader>

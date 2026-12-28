@@ -26,14 +26,14 @@ export function Input({
   const helperId = `${inputId}-helper`;
 
   return (
-    <div className="flex flex-col gap-1.5 w-full">
+    <div className="flex w-full min-w-0 flex-col gap-1.5">
       {label && (
         <label htmlFor={inputId} className="text-sm font-medium text-text-primary">
           {label}
         </label>
       )}
 
-      <div className="relative flex items-center">
+      <div className="relative flex min-w-0 items-center">
         {leftAddon && (
           <span className="pointer-events-none absolute left-3 inline-flex items-center text-text-secondary">
             {leftAddon}
@@ -45,11 +45,11 @@ export function Input({
           aria-invalid={error ? true : undefined}
           aria-describedby={helperText || error ? helperId : undefined}
           className={cn(
-            'h-10 w-full rounded-lg border bg-navy px-3 text-sm text-text-primary placeholder:text-text-muted',
+            'h-10 w-full rounded-[4px] border bg-surface px-3 text-sm text-text-primary placeholder:text-text-muted',
             'transition-colors duration-150',
-            'focus:outline-none focus:border-violet focus:ring-2 focus:ring-violet/30',
+            'focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/20',
             'disabled:opacity-50 disabled:cursor-not-allowed',
-            error ? 'border-rose focus:border-rose focus:ring-rose/30' : 'border-deep-blue',
+            error ? 'border-rose focus:border-rose focus:ring-rose/25' : 'border-deep-blue',
             leftAddon && 'pl-9',
             rightAddon && 'pr-9',
             monospace && 'font-mono',

@@ -12,7 +12,6 @@ if str(BACKEND_DIR) not in sys.path:
 import streamlit as st  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
-from app.data import CODEUP_DEFAULT_INPUT  # noqa: E402
 from app.database import get_workflow_run, init_db, list_workflow_runs  # noqa: E402
 from app.models import BusinessGoalInput  # noqa: E402
 from app.orchestration import run_marketing_workflow  # noqa: E402
@@ -54,51 +53,63 @@ def _render_goal_form() -> None:
     with st.form("business_goal_form"):
         st.subheader("Campaign Preview brief & orchestration trigger", icon=":material/tune:")
         st.caption(
-            "Pre-filled with the Sample Business Profile (CodeUp Academy). Edit fields or run to generate Forecast / Estimated Results."
+            "Enter your business details below and run to generate Forecast / Estimated Results."
         )
 
         col_a, col_b = st.columns(2)
         with col_a:
             business_name = st.text_input(
                 "Business name",
-                value=CODEUP_DEFAULT_INPUT.business_name,
+                value="",
+                placeholder="Enter your business name",
                 key="input_business_name",
+            )
+            industry = st.text_input(
+                "Industry",
+                value="",
+                placeholder="e.g., Retail, SaaS, Education, Healthcare",
+                key="input_industry",
             )
             location = st.text_input(
                 "Location",
-                value=CODEUP_DEFAULT_INPUT.location,
+                value="",
+                placeholder="e.g., City, State / Country",
                 key="input_location",
             )
+        with col_b:
             product_or_offer = st.text_input(
-                "Courses / offer",
-                value=CODEUP_DEFAULT_INPUT.product_or_offer,
+                "Product / offer",
+                value="",
+                placeholder="e.g., Core product, service, or offer",
                 key="input_offer",
             )
-        with col_b:
             target_audience = st.text_input(
                 "Target audience",
-                value=CODEUP_DEFAULT_INPUT.target_audience,
+                value="",
+                placeholder="e.g., Primary customer segment",
                 key="input_audience",
             )
             campaign_goal = st.text_input(
                 "Campaign goal",
-                value=CODEUP_DEFAULT_INPUT.campaign_goal,
+                value="",
+                placeholder="e.g., Generate 100 qualified leads in 30 days",
                 key="input_goal",
             )
-            human_approval = st.selectbox(
-                "Human Approval checkpoint",
-                options=["APPROVED", "PENDING", "REVISION_REQUESTED", "REJECTED"],
-                index=0,
-                key="input_approval",
-                help="Controls whether LangGraph proceeds from Creative Content + Brand Guard into Simulated Execution & Analytics.",
-            )
+
+        human_approval = st.selectbox(
+            "Human Approval checkpoint",
+            options=["PENDING", "APPROVED", "REVISION_REQUESTED", "REJECTED"],
+            index=0,
+            key="input_approval",
+            help="Controls whether LangGraph proceeds from Creative Content + Brand Guard into Simulated Execution & Analytics.",
+        )
 
         col_budget, col_days, col_target = st.columns(3)
         with col_budget:
             total_budget = st.number_input(
                 "Proposed budget (₹)",
                 min_value=0.0,
-                value=float(CODEUP_DEFAULT_INPUT.total_budget),
+                value=0.0,
                 step=500.0,
                 key="input_budget",
             )
@@ -107,15 +118,15 @@ def _render_goal_form() -> None:
                 "Campaign duration (days)",
                 min_value=1,
                 max_value=365,
-                value=int(CODEUP_DEFAULT_INPUT.campaign_duration_days),
+                value=30,
                 step=1,
                 key="input_duration",
             )
         with col_target:
             target_registrations = st.number_input(
-                "Registration target",
+                "Target conversions",
                 min_value=1,
-                value=int(CODEUP_DEFAULT_INPUT.target_registrations),
+                value=100,
                 step=10,
                 key="input_target_registrations",
             )
@@ -128,10 +139,22 @@ def _render_goal_form() -> None:
         )
 
     if submitted:
+        if (
+            not business_name.strip()
+            or not location.strip()
+            or not product_or_offer.strip()
+            or not target_audience.strip()
+            or not campaign_goal.strip()
+        ):
+            st.warning(
+                "Please fill in Business name, Location, Product/offer, Target audience, and Campaign goal."
+            )
+            return
+
         settings = get_settings()
         goal_payload = BusinessGoalInput(
             business_name=business_name.strip(),
-            industry=CODEUP_DEFAULT_INPUT.industry,
+            industry=industry.strip() or "General Business",
             product_or_offer=product_or_offer.strip(),
             location=location.strip(),
             target_audience=target_audience.strip(),
@@ -139,11 +162,16 @@ def _render_goal_form() -> None:
             campaign_duration_days=int(campaign_duration_days),
             total_budget=float(total_budget),
             target_registrations=int(target_registrations),
-            primary_conversion=CODEUP_DEFAULT_INPUT.primary_conversion,
-            secondary_conversion=CODEUP_DEFAULT_INPUT.secondary_conversion,
-            brand_tone=CODEUP_DEFAULT_INPUT.brand_tone,
-            approved_claims=CODEUP_DEFAULT_INPUT.approved_claims,
-            prohibited_claims=CODEUP_DEFAULT_INPUT.prohibited_claims,
+            primary_conversion="Completed sign-up or lead form",
+            secondary_conversion="General enquiry",
+            brand_tone="Professional, clear, helpful, honest",
+            approved_claims=[],
+            prohibited_claims=[
+                "Guaranteed jobs, placements, income, or outcomes",
+                "Unverified certifications or accreditations",
+                "Invented testimonials, ratings, partnerships, or discounts",
+                "Invented statistics, unsupported superlatives, or false urgency",
+            ],
             human_approval_decision=human_approval,  # type: ignore[arg-type]
         )
         run_id, final_state = run_marketing_workflow(
@@ -178,15 +206,18 @@ def main() -> None:
             key="sidebar_nav",
         )
 
-        with st.card("Sample Business Profile", icon=":material/school:", border=True):
-            st.markdown(f"**{CODEUP_DEFAULT_INPUT.business_name}**")
-            st.caption(
-                f"{CODEUP_DEFAULT_INPUT.location}\n\n"
-                f"Courses: Python · Java · Web Dev\n\n"
-                f"Target: {CODEUP_DEFAULT_INPUT.target_registrations} Projected Registrations / "
-                f"{CODEUP_DEFAULT_INPUT.campaign_duration_days}d · ₹{CODEUP_DEFAULT_INPUT.total_budget:,.0f}\n\n"
-                "Verified Actuals: 0 live campaigns"
-            )
+        active_state = st.session_state.get("active_state")
+        with st.card("Business Profile", icon=":material/business:", border=True):
+            if active_state:
+                st.markdown(f"**{active_state.get('business_name', 'Active Business')}**")
+                st.caption(
+                    f"{active_state.get('location', '')}\n\n"
+                    f"Budget: ₹{float(active_state.get('total_budget', 0)):,.0f} · "
+                    f"{active_state.get('campaign_duration_days', 30)}d\n\n"
+                    "Verified Actuals: 0 live campaigns"
+                )
+            else:
+                st.caption("No business entered yet. Fill in the form to launch a workflow.")
 
         with st.card("Architecture & security", icon=":material/shield:", border=True):
             st.caption(
@@ -197,7 +228,7 @@ def main() -> None:
 
     st.title("MarketMind AI — AI Marketing Command Center", icon=":material/hub:", anchor=False)
     st.caption(
-        "Enterprise multi-agent marketing intelligence · Sample Business Profile: CodeUp Academy (Coimbatore, Tamil Nadu) · "
+        "Enterprise multi-agent marketing intelligence · "
         "Forecast / Estimated Results are strictly separated from Verified Actuals."
     )
 

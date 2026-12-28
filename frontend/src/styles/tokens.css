@@ -1,125 +1,157 @@
 :root,
 [data-theme='light'] {
-  /* NEO-LUXURY INTELLIGENCE — Porcelain Atelier (Light Default) */
-  --mm-bg: #f4f3ef;
-  --mm-navy: #ebe9e2;
-  --mm-surface: #ffffff;
-  --mm-surface-elevated: #faf9f6;
-  --mm-deep-blue: #d6d3c8;
+  /* TERRACOTTA + INK — Editorial Marketing Intelligence (Light Default) */
+  --mm-bg: #f5f0e7; /* Warm Ivory workspace */
+  --mm-navy: #fcf9f4;
+  --mm-surface: #fcf9f4; /* Crisp warm paper surface */
+  --mm-surface-elevated: #ece5d8;
+  --mm-deep-blue: #dad1c2;
 
-  /* Brand & Architectural Accents */
-  --mm-cobalt: #344b82;
-  --mm-cobalt-hover: #293c69;
-  --mm-mist: #91a9cf;
-  --mm-sage: #a6bfaf;
-  --mm-terracotta: #c58b70;
+  /* Dark Ink Black Sidebar Tokens */
+  --mm-sidebar-bg: #202124; /* Ink Black */
+  --mm-sidebar-surface: rgba(245, 240, 231, 0.06);
+  --mm-sidebar-hover: rgba(217, 139, 104, 0.12);
+  --mm-sidebar-active: rgba(182, 83, 56, 0.28); /* Burnt Terracotta wash */
+  --mm-sidebar-border: rgba(245, 240, 231, 0.12);
+  --mm-sidebar-text: #f5f0e7; /* Warm Ivory */
+  --mm-sidebar-secondary: #d8d1c7;
+  --mm-sidebar-muted: #9e978e;
 
-  /* Semantic Aliases mapped for all 10 routes */
-  --mm-teal: #344b82;
-  --mm-teal-hover: #293c69;
-  --mm-teal-soft: rgba(52, 75, 130, 0.09);
-  --mm-emerald: #3d6b52;
-  --mm-sage-soft: rgba(166, 191, 175, 0.28);
-  --mm-violet: #61538a;
-  --mm-violet-hover: #4e4270;
-  --mm-violet-soft: rgba(97, 83, 138, 0.1);
-  --mm-amber: #a87532;
-  --mm-amber-soft: rgba(197, 139, 112, 0.16);
-  --mm-rose: #9c4a47;
-  --mm-rose-soft: rgba(156, 74, 71, 0.11);
+  /* Core Terracotta + Ink Palette */
+  --mm-aubergine: #202124; /* Ink Black */
+  --mm-cobalt: #b65338; /* Burnt Terracotta */
+  --mm-cobalt-hover: #9b432b;
+  --mm-lilac: #d98b68; /* Soft Apricot */
+  --mm-lime: #b65338; /* Highlight accent mapped to Terracotta */
+  --mm-lime-ink: #fcf9f4;
+  --mm-mist: #d98b68; /* Soft Apricot */
+  --mm-sage: #3e6248;
+  --mm-terracotta: #b65338;
+
+  /* Semantic Aliases mapped across all 10 routes */
+  --mm-teal: #b65338;
+  --mm-teal-hover: #9b432b;
+  --mm-teal-soft: rgba(182, 83, 56, 0.11);
+  --mm-emerald: #3e6248;
+  --mm-sage-soft: rgba(62, 98, 72, 0.12);
+  --mm-violet: #b65338;
+  --mm-violet-hover: #9b432b;
+  --mm-violet-soft: rgba(217, 139, 104, 0.18);
+  --mm-amber: #a16228;
+  --mm-amber-soft: rgba(217, 139, 104, 0.18);
+  --mm-rose: #9b2c2c;
+  --mm-rose-soft: rgba(155, 44, 44, 0.1);
 
   /* Accessible Contrast Text Colors */
-  --mm-teal-text: #273966;
-  --mm-sage-text: #2a4d3a;
-  --mm-violet-text: #4a3f6e;
-  --mm-amber-text: #7a4c28;
-  --mm-rose-text: #7c3330;
+  --mm-teal-text: #8c3c26;
+  --mm-sage-text: #2a4732;
+  --mm-violet-text: #803a24;
+  --mm-amber-text: #744418;
+  --mm-rose-text: #7a1e1e;
 
   /* Editorial Ink Hierarchy */
-  --mm-text-primary: #171c26;
-  --mm-text-secondary: #4c5565;
-  --mm-text-muted: #707988;
+  --mm-text-primary: #202124; /* Ink Black */
+  --mm-text-secondary: #56514b;
+  --mm-text-muted: #77716a; /* Stone Grey */
 
   /* Hairline Borders & Focus */
-  --mm-border-subtle: #d6d3c8;
-  --mm-border-strong: #b8b3a5;
-  --mm-focus-ring: #344b82;
+  --mm-border-subtle: #dad1c2;
+  --mm-border-strong: #c2b6a4;
+  --mm-focus-ring: #b65338;
 
-  /* Subtle Button Text on Primary Cobalt */
-  --mm-primary-fg: #f4f3ef;
+  /* Primary Button Ink */
+  --mm-primary-fg: #fcf9f4;
 
-  /* Chart Surfaces */
-  --mm-chart-grid: #e3e0d7;
-  --mm-chart-axis: #4c5565;
-  --mm-tooltip-bg: #ffffff;
+  /* Chart Surfaces & Series */
+  --mm-chart-grid: #e4ddd1;
+  --mm-chart-axis: #56514b;
+  --mm-tooltip-bg: #202124;
+  --mm-tooltip-fg: #f5f0e7;
 
   /* Typography Families */
-  --mm-font-display: 'Newsreader', Georgia, Cambria, serif;
-  --mm-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mm-font-display:
+    'Bricolage Grotesque', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --mm-font-sans:
+    'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --mm-font-mono:
     'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Controlled Swiss / Neo-Brutalist Radii */
-  --mm-radius-sm: 0.125rem;
-  --mm-radius-md: 0.25rem;
-  --mm-radius-lg: 0.375rem;
-  --mm-radius-xl: 0.375rem;
+  /* Architectural Contemporary Radii */
+  --mm-radius-sm: 0.25rem;
+  --mm-radius-md: 0.375rem;
+  --mm-radius-lg: 0.5rem;
+  --mm-radius-xl: 0.5rem;
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  /* NEO-LUXURY INTELLIGENCE — Carbon Atelier (Dark) */
-  --mm-bg: #171c26;
-  --mm-navy: #12161e;
-  --mm-surface: #1e2431;
-  --mm-surface-elevated: #252d3c;
-  --mm-deep-blue: #30394b;
+  /* TERRACOTTA + INK — Dark Ink Edition */
+  --mm-bg: #17181b;
+  --mm-navy: #202124;
+  --mm-surface: #202124; /* Ink Black */
+  --mm-surface-elevated: #2a2c30;
+  --mm-deep-blue: #36393f;
 
-  /* Brand & Architectural Accents */
-  --mm-cobalt: #91a9cf;
-  --mm-cobalt-hover: #a7bcdb;
-  --mm-mist: #91a9cf;
-  --mm-sage: #a6bfaf;
-  --mm-terracotta: #c58b70;
+  /* Dark Sidebar Tokens */
+  --mm-sidebar-bg: #121316;
+  --mm-sidebar-surface: rgba(245, 240, 231, 0.05);
+  --mm-sidebar-hover: rgba(217, 139, 104, 0.12);
+  --mm-sidebar-active: rgba(182, 83, 56, 0.34);
+  --mm-sidebar-border: rgba(245, 240, 231, 0.1);
+  --mm-sidebar-text: #f5f0e7;
+  --mm-sidebar-secondary: #cfc7bc;
+  --mm-sidebar-muted: #938c82;
+
+  /* Core Terracotta + Ink Palette */
+  --mm-aubergine: #f5f0e7;
+  --mm-cobalt: #c9684d; /* Burnt Terracotta lifted for dark ink */
+  --mm-cobalt-hover: #d97c62;
+  --mm-lilac: #d98b68; /* Soft Apricot */
+  --mm-lime: #c9684d;
+  --mm-lime-ink: #fcf9f4;
+  --mm-mist: #d98b68;
+  --mm-sage: #7ea383;
+  --mm-terracotta: #d98b68;
 
   /* Semantic Aliases */
-  --mm-teal: #91a9cf;
-  --mm-teal-hover: #a7bcdb;
-  --mm-teal-soft: rgba(145, 169, 207, 0.14);
-  --mm-emerald: #a6bfaf;
-  --mm-sage-soft: rgba(166, 191, 175, 0.14);
-  --mm-violet: #a69ac7;
-  --mm-violet-hover: #b8add6;
-  --mm-violet-soft: rgba(166, 154, 199, 0.14);
-  --mm-amber: #c58b70;
-  --mm-amber-soft: rgba(197, 139, 112, 0.16);
-  --mm-rose: #d9827e;
-  --mm-rose-soft: rgba(217, 130, 126, 0.15);
+  --mm-teal: #d98b68;
+  --mm-teal-hover: #e5a385;
+  --mm-teal-soft: rgba(217, 139, 104, 0.16);
+  --mm-emerald: #8fb894;
+  --mm-sage-soft: rgba(126, 163, 131, 0.16);
+  --mm-violet: #d98b68;
+  --mm-violet-hover: #e5a385;
+  --mm-violet-soft: rgba(217, 139, 104, 0.16);
+  --mm-amber: #e2a76f;
+  --mm-amber-soft: rgba(226, 167, 111, 0.16);
+  --mm-rose: #e38686;
+  --mm-rose-soft: rgba(227, 134, 134, 0.16);
 
   /* Accessible Contrast Text Colors */
-  --mm-teal-text: #b8cae6;
-  --mm-sage-text: #bfd4c6;
-  --mm-violet-text: #c9bfe0;
-  --mm-amber-text: #dfb097;
-  --mm-rose-text: #e8a7a4;
+  --mm-teal-text: #e6b097;
+  --mm-sage-text: #b2d1b6;
+  --mm-violet-text: #ebb59d;
+  --mm-amber-text: #f0c397;
+  --mm-rose-text: #f2aeae;
 
   /* Editorial Ink Hierarchy */
-  --mm-text-primary: #f4f3ef;
-  --mm-text-secondary: #a9b2c1;
-  --mm-text-muted: #7f899c;
+  --mm-text-primary: #f5f0e7;
+  --mm-text-secondary: #c5bdb2;
+  --mm-text-muted: #938c82;
 
   /* Hairline Borders & Focus */
-  --mm-border-subtle: #30394b;
-  --mm-border-strong: #465269;
-  --mm-focus-ring: #91a9cf;
+  --mm-border-subtle: #36393f;
+  --mm-border-strong: #4b4f57;
+  --mm-focus-ring: #d98b68;
 
   /* Primary Button Ink */
-  --mm-primary-fg: #12161e;
+  --mm-primary-fg: #fcf9f4;
 
-  /* Chart Surfaces */
-  --mm-chart-grid: #293142;
-  --mm-chart-axis: #a9b2c1;
-  --mm-tooltip-bg: #12161e;
+  /* Chart Surfaces & Series */
+  --mm-chart-grid: #2f3238;
+  --mm-chart-axis: #c5bdb2;
+  --mm-tooltip-bg: #121316;
+  --mm-tooltip-fg: #f5f0e7;
 
   color-scheme: dark;
 }

@@ -363,3 +363,24 @@ def test_gateway_fails_fast_on_non_transient_404() -> None:
     assert result.fallback_reason == "http_404"
     assert calls["gemini"] == 1
     assert sleeps == []
+
+
+def test_sanitize_secret_text_redacts_aq_prefixed_gemini_keys() -> None:
+    sample = "Upstream failed for token AQ.FakeExampleKeyToken1234567890abcdef"
+    redacted = sanitize_secret_text(sample)
+    assert "AQ.FakeExampleKeyToken" not in redacted
+    assert "[REDACTED]" in redacted
+
+
+def test_is_configured_api_key_rejects_empty_short_and_placeholders() -> None:
+    from app.config.settings import _is_configured_api_key
+
+    assert _is_configured_api_key(None) is False
+    assert _is_configured_api_key("") is False
+    assert _is_configured_api_key("   ") is False
+    assert _is_configured_api_key("short") is False
+    assert _is_configured_api_key("your_gemini_api_key_here") is False
+    assert _is_configured_api_key("REPLACE_WITH_KEY") is False
+    assert _is_configured_api_key("placeholder-value-123") is False
+    assert _is_configured_api_key("<insert-api-key>") is False
+    assert _is_configured_api_key("AQ.ValidExampleKeyLength1234567890") is True

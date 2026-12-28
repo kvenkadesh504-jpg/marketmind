@@ -622,7 +622,7 @@ def test_upstream_outputs_are_passed_into_strategy_and_content_prompts(monkeypat
     assert "python workshop coimbatore" in captured["strategy"]
     assert "CS undergrads" in captured["strategy"]
     assert "Time management" in captured["strategy"]
-    assert "Target registrations: 150" in captured["strategy"]
+    assert "Target conversions: 150" in captured["strategy"]
     assert "Beginner Python track" in captured["content"]
     assert "Meta" in captured["content"]
 

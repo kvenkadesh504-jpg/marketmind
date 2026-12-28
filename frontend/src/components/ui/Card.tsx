@@ -10,10 +10,10 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const variantClasses: Record<CardVariant, string> = {
-  default: 'bg-surface border border-deep-blue shadow-[0_1px_2px_rgba(23,28,38,0.04)]',
-  navy: 'bg-navy border border-deep-blue',
+  default: 'bg-surface border border-deep-blue shadow-[0_1px_2px_rgba(41,33,63,0.03)]',
+  navy: 'bg-surface-elevated/70 border border-deep-blue',
   interactive:
-    'bg-surface border border-deep-blue transition-colors duration-150 hover:border-[var(--mm-border-strong)] hover:bg-surface-elevated',
+    'bg-surface border border-deep-blue transition-colors duration-150 hover:border-lilac hover:bg-surface',
 };
 
 const paddingClasses: Record<CardPadding, string> = {
@@ -32,7 +32,12 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={cn('rounded-[4px]', variantClasses[variant], paddingClasses[padding], className)}
+      className={cn(
+        'w-full min-w-0 rounded-[6px]',
+        variantClasses[variant],
+        paddingClasses[padding],
+        className,
+      )}
       {...props}
     >
       {children}
@@ -41,13 +46,16 @@ export function Card({
 }
 
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col gap-1', className)} {...props} />;
+  return <div className={cn('flex min-w-0 flex-col gap-1', className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn('font-display text-lg font-medium tracking-tight text-text-primary', className)}
+      className={cn(
+        'font-display text-[17px] font-semibold tracking-[-0.015em] text-text-primary',
+        className,
+      )}
       {...props}
     />
   );
@@ -58,7 +66,7 @@ export function CardDescription({ className, ...props }: HTMLAttributes<HTMLPara
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('pt-4', className)} {...props} />;
+  return <div className={cn('min-w-0 pt-4', className)} {...props} />;
 }
 
 export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

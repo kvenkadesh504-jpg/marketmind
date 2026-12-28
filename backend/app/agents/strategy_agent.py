@@ -10,12 +10,15 @@ from app.services.llm_gateway import get_llm_gateway
 
 
 def run_strategy_agent(state: dict[str, Any]) -> dict[str, Any]:
-    """Recommend channel split, 30-day calendar, and feasibility risk check via RAG + LLMGateway."""
-    total_budget = float(state.get("total_budget", 10000.0))
+    """Recommend channel split, phased calendar, and feasibility risk check dynamically via RAG + LLMGateway."""
+    business_name = str(state.get("business_name") or "the business").strip()
+    industry = str(state.get("industry") or "General Business").strip()
+    product = str(state.get("product_or_offer") or "core offering").strip()
+    total_budget = float(state.get("total_budget", 0.0))
     duration_days = int(state.get("campaign_duration_days", 30))
-    target_registrations = int(state.get("target_registrations", 200))
-    location = str(state.get("location", "Coimbatore, Tamil Nadu"))
-    goal = str(state.get("campaign_goal", "200 registrations"))
+    target_registrations = int(state.get("target_registrations", 100))
+    location = str(state.get("location") or "target market").strip()
+    goal = str(state.get("campaign_goal") or f"{target_registrations} conversions").strip()
     research_output = state.get("research_output") or {}
     customer_output = state.get("customer_output") or {}
     search_terms = [str(t) for t in (research_output.get("candidate_search_terms") or [])][:6]
@@ -48,41 +51,41 @@ def run_strategy_agent(state: dict[str, Any]) -> dict[str, Any]:
     def _offline_output() -> StrategyOutput:
         channel_split = [
             ChannelSplitItem(
-                channel="Meta (Instagram & Facebook Local)",
+                channel="Paid Social (Instagram & Facebook)",
                 budget_inr=round(total_budget * 0.45, 2),
                 share_pct=45.0,
-                role="Awareness and beginner reassurance ads targeting Coimbatore students.",
+                role=f"Build awareness for {product} among target audiences in {location}.",
             ),
             ChannelSplitItem(
-                channel="Google Search (Local Intent)",
+                channel="Google Search (High Intent)",
                 budget_inr=round(total_budget * 0.35, 2),
                 share_pct=35.0,
-                role="Capture high-intent Python, Java, and Web Development searches.",
+                role=f"Capture high-intent searches related to {product}.",
             ),
             ChannelSplitItem(
-                channel="Campus Community & Consented Email",
+                channel="Community Outreach & Consented Email",
                 budget_inr=round(total_budget * 0.20, 2),
                 share_pct=20.0,
-                role="Low-cost organic/community amplification & consented follow-up.",
+                role="Low-cost organic amplification and consented follow-up.",
             ),
         ]
 
         calendar_phases = [
-            CalendarPhaseItem(days="Days 1–7", focus="Awareness", content="Beginner and curiosity ads"),
+            CalendarPhaseItem(days="Days 1–7", focus="Awareness", content="Introduce core offer"),
             CalendarPhaseItem(
                 days="Days 8–14",
-                focus="Course interest",
-                content="Python, Java and Web Development ads",
+                focus="Consideration",
+                content=f"Address objections for {product}",
             ),
             CalendarPhaseItem(
                 days="Days 15–21",
-                focus="Test",
-                content="Single-variable A and B versions",
+                focus="Experiment",
+                content="Single-variable A/B creative test",
             ),
             CalendarPhaseItem(
                 days=f"Days 22–{duration_days}",
-                focus="Sign-ups",
-                content="Free introductory session reminders",
+                focus="Conversion",
+                content="Direct call-to-action reminders",
             ),
         ]
 
@@ -90,16 +93,16 @@ def run_strategy_agent(state: dict[str, Any]) -> dict[str, Any]:
         required_impressions = int(round(required_clicks / 0.03))
         max_cpc_for_target = total_budget / required_clicks if total_budget > 0 and required_clicks > 0 else 0.0
         feasibility_warning = (
-            f"Feasibility check (M4 rule): Achieving {target_registrations} registrations at 5% landing-page CVR requires "
+            f"Feasibility estimate: Achieving {target_registrations} conversions at 5% landing-page CVR requires "
             f"~{required_clicks:,} clicks (~{required_impressions:,} impressions at 3% CTR). On ₹{total_budget:,.0f}, paid-only clicks "
-            f"cap at ₹{max_cpc_for_target:.2f}/click. Supplement paid channels with campus/unpaid reach or adjust targets."
+            f"cap at ₹{max_cpc_for_target:.2f}/click. Supplement paid channels with organic reach or adjust targets."
         )
 
         return StrategyOutput(
-            data_label="Sample Business Profile",
+            data_label="Unverified Baseline",
             positioning_statement=(
-                f"Sample Business Profile: Position CodeUp Academy in {location} as an encouraging, structured starting "
-                f"point for Python, Java, and Web Development to achieve '{goal}'."
+                f"Position {business_name} ({industry}) in {location} as a clear, trustworthy choice "
+                f"for '{product}' aligned with '{goal}'."
             ),
             channel_split=channel_split,
             calendar_phases=calendar_phases,
@@ -110,11 +113,13 @@ def run_strategy_agent(state: dict[str, Any]) -> dict[str, Any]:
     result = get_llm_gateway().generate_structured(
         system_instruction=(
             "You are the Marketing Strategy Agent for MarketMind AI. Propose a realistic channel mix "
-            "within total_budget, a 4-phase calendar, and an honest feasibility check. "
-            "Keep data_label='Sample Business Profile'."
+            "within total_budget, a 4-phase calendar, and an honest feasibility check tailored to the "
+            "user's business, industry, location, and offer. Never assume a coding institute unless "
+            "provided. Use data_label='Unverified Baseline' for modeled plans."
         ),
         prompt=(
-            f"Location: {location}\nGoal: {goal}\nTarget registrations: {target_registrations}\n"
+            f"Business: {business_name}\nIndustry: {industry}\nOffer: {product}\n"
+            f"Location: {location}\nGoal: {goal}\nTarget conversions: {target_registrations}\n"
             f"Duration: {duration_days} days\nTotal budget: ₹{total_budget:,.2f}{upstream_context}"
         ),
         schema=StrategyOutput,

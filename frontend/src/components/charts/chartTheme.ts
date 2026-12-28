@@ -1,15 +1,15 @@
 export const CHART_THEME = {
   colors: {
-    primary: '#344B82',
-    secondary: '#91A9CF',
-    tertiary: '#A6BFAF',
-    accent: '#C58B70',
+    primary: '#B65338', // Burnt Terracotta
+    secondary: '#D98B68', // Soft Apricot
+    tertiary: '#202124', // Ink Black
+    accent: '#77716A', // Stone Grey
     neutral: 'var(--mm-text-secondary)',
     grid: 'var(--mm-chart-grid)',
     axisText: 'var(--mm-chart-axis)',
     tooltipBg: 'var(--mm-tooltip-bg)',
     tooltipBorder: 'var(--mm-border-subtle)',
-    tooltipText: 'var(--mm-text-primary)',
+    tooltipText: 'var(--mm-tooltip-fg)',
   },
   fontSize: 12,
   fontFamily: 'var(--mm-font-mono)',

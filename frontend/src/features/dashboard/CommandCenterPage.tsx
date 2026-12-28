@@ -35,13 +35,8 @@ export function CommandCenterPage() {
   const { activeRun, isBootstrapping } = useWorkflow();
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex w-full min-w-0 flex-col gap-7">
       <PageHeader
-        eyebrow={
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-text-muted">
-            Overview
-          </span>
-        }
         title="Dashboard"
         description="Monitor campaign forecasts, governance status, and agent execution across the active workflow run."
         badge={
@@ -49,7 +44,7 @@ export function CommandCenterPage() {
             <Badge
               variant={
                 activeRun.workflow_status === 'COMPLETED'
-                  ? 'teal'
+                  ? 'lime'
                   : activeRun.workflow_status === 'FAILED'
                     ? 'danger'
                     : 'warning'
@@ -67,13 +62,9 @@ export function CommandCenterPage() {
         meta={
           activeRun ? (
             <>
-              <span>
-                Run <strong className="font-mono text-text-primary">{activeRun.run_id}</strong>
-              </span>
               <span>{activeRun.business_name}</span>
-              <span className="text-text-muted">
-                {formatCampaignStatus(activeRun.campaign_status)}
-              </span>
+              <span>·</span>
+              <span>{formatCampaignStatus(activeRun.campaign_status)}</span>
             </>
           ) : (
             <span>Launch a campaign brief below or open Reports &amp; History.</span>

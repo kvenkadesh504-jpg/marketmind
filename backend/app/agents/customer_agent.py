@@ -4,16 +4,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.data.demo_data import CODEUP_PERSONAS
-from app.models.schemas import CustomerOutput, RetrievedSourceItem
+from app.models.schemas import CustomerOutput, PersonaProfile, RetrievedSourceItem
 from app.rag import format_retrieved_context, get_brand_knowledge_store
 from app.services.llm_gateway import get_llm_gateway
 
 
 def run_customer_agent(state: dict[str, Any]) -> dict[str, Any]:
-    """Synthesize customer personas and barriers via RAG + LLMGateway."""
-    target_audience = str(state.get("target_audience", "College students and fresh graduates"))
-    product = str(state.get("product_or_offer", "Python, Java and Web Development courses"))
+    """Synthesize customer personas and barriers dynamically via RAG + LLMGateway."""
+    business_name = str(state.get("business_name") or "the business").strip()
+    industry = str(state.get("industry") or "General Business").strip()
+    target_audience = str(state.get("target_audience") or "target customers").strip()
+    product = str(state.get("product_or_offer") or "core offering").strip()
     research_output = state.get("research_output") or {}
     research_summary = str(research_output.get("summary") or "").strip()
     search_terms = [str(t) for t in (research_output.get("candidate_search_terms") or [])][:6]
@@ -31,7 +32,7 @@ def run_customer_agent(state: dict[str, Any]) -> dict[str, Any]:
         )
 
     retrieval = get_brand_knowledge_store().retrieve(
-        f"brand voice beginner learners prohibited claims for {target_audience}",
+        f"brand voice prohibited claims for {industry} {target_audience}",
         top_k=3,
         categories=("brand_voice", "prohibited_claims"),
     )
@@ -42,34 +43,54 @@ def run_customer_agent(state: dict[str, Any]) -> dict[str, Any]:
 
     def _offline_output() -> CustomerOutput:
         return CustomerOutput(
-            data_label="Sample Business Profile",
+            data_label="Unverified Baseline",
             priority_segment=(
-                f"Sample Business Profile: College students (18–22) & fresh graduates (21–25) within '{target_audience}' "
-                "seeking structured, beginner-friendly practical coding skills."
+                f"Primary segment within '{target_audience}' actively evaluating '{product}' "
+                f"from {business_name} ({industry})."
             ),
-            personas=CODEUP_PERSONAS,
+            personas=[
+                PersonaProfile(
+                    persona="First-time buyer",
+                    age_range="Varies by market",
+                    profile_and_need=f"New to '{product}' and looking for clear, trustworthy guidance.",
+                    barrier_or_motivation="Uncertain about value, fit, or getting started.",
+                    message_direction="Explain clearly how the offer works with zero pressure.",
+                    validation_status="HYPOTHESIS",
+                ),
+                PersonaProfile(
+                    persona="Comparison shopper",
+                    age_range="Varies by market",
+                    profile_and_need=f"Comparing '{product}' across alternatives in {industry}.",
+                    barrier_or_motivation="Needs transparent details without exaggerated promises.",
+                    message_direction="Highlight verified strengths and honest expectations.",
+                    validation_status="HYPOTHESIS",
+                ),
+            ],
             objections=[
-                "Limited project experience and uncertainty about where to begin.",
-                "Programming concepts feeling intimidating or overly theoretical at first.",
-                "Skepticism toward aggressive job/placement promises.",
+                "Uncertainty about whether the offer fits their immediate need.",
+                "Desire for transparent pricing, terms, and verifiable proof.",
+                "Skepticism toward aggressive or guaranteed outcome claims.",
             ],
             messaging_guidelines=[
-                "Lead with beginner reassurance and step-by-step fundamentals.",
-                "Highlight free introductory session as a zero-risk first step.",
-                "Avoid shaming learners or making unsupported career guarantees.",
+                "Lead with clarity, relevance, and realistic expectations.",
+                "Focus on the concrete value of the user's stated offer.",
+                "Avoid unsupported superlatives, fabricated proof, or guarantees.",
             ],
             retrieved_sources=retrieved_sources,
         )
 
     result = get_llm_gateway().generate_structured(
         system_instruction=(
-            "You are the Customer Intelligence Agent for MarketMind AI. Synthesize learner personas, "
-            "barriers, and encouraging messaging guidelines without job or salary guarantees. "
-            "Keep data_label='Sample Business Profile'."
+            "You are the Customer Intelligence Agent for MarketMind AI. Synthesize customer "
+            "personas, objections, and honest messaging guidelines strictly for the user's "
+            "business, industry, offer, and target audience. Never assume a coding institute "
+            "unless specified. Never make guaranteed-outcome claims. "
+            "Use data_label='Unverified Baseline' for hypothesis personas."
         ),
         prompt=(
+            f"Business: {business_name}\nIndustry: {industry}\n"
             f"Target audience: {target_audience}\nOffer: {product}{upstream_context}\n"
-            "Synthesize personas (College student, Fresh graduate, Coding beginner), objections, and messaging guidelines."
+            "Synthesize relevant customer personas (marked HYPOTHESIS), objections, and messaging guidelines."
         ),
         schema=CustomerOutput,
         offline_builder=_offline_output,

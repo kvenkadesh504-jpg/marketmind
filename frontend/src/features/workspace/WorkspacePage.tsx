@@ -2,15 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui';
+import { Badge, Button } from '@/components/ui';
 import { CampaignBriefForm } from '@/features/dashboard/components/CampaignBriefForm';
 
 export function WorkspacePage() {
@@ -19,11 +11,6 @@ export function WorkspacePage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
-            Briefing &amp; Discovery
-          </span>
-        }
         title="AI Marketing Workspace"
         description="Draft a campaign brief, launch the multi-agent LangGraph workflow, and review upstream Market Research, Customer Intelligence, and Marketing Strategy outputs."
         actions={
@@ -38,61 +25,63 @@ export function WorkspacePage() {
       <CampaignBriefForm />
 
       {activeRun && (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <Card>
-            <CardHeader>
+        <div className="overflow-hidden rounded-[6px] border border-deep-blue bg-surface">
+          <div className="grid divide-y divide-deep-blue lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+            <div className="flex flex-col gap-3 p-5">
               <div className="flex items-center justify-between gap-2">
-                <CardTitle className="text-sm">Market Research Summary</CardTitle>
+                <h3 className="font-display text-base font-semibold text-text-primary">
+                  Market Research Summary
+                </h3>
                 <Badge variant="violet">Agent 01</Badge>
               </div>
-              <CardDescription>{activeRun.research_output.summary ?? 'Pending'}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-1.5 pt-2">
-              {(activeRun.research_output.candidate_search_terms ?? []).map((t) => (
-                <Badge key={t} variant="neutral">
-                  {t}
-                </Badge>
-              ))}
-            </CardContent>
-          </Card>
+              <p className="text-xs leading-relaxed text-text-secondary">
+                {activeRun.research_output.summary ?? 'Pending'}
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {(activeRun.research_output.candidate_search_terms ?? []).map((t) => (
+                  <Badge key={t} variant="neutral">
+                    {t}
+                  </Badge>
+                ))}
+              </div>
+            </div>
 
-          <Card>
-            <CardHeader>
+            <div className="flex flex-col gap-3 p-5">
               <div className="flex items-center justify-between gap-2">
-                <CardTitle className="text-sm">Priority Audience Segment</CardTitle>
+                <h3 className="font-display text-base font-semibold text-text-primary">
+                  Priority Audience Segment
+                </h3>
                 <Badge variant="violet">Agent 02</Badge>
               </div>
-              <CardDescription>
+              <p className="text-xs leading-relaxed text-text-secondary">
                 {activeRun.customer_output.priority_segment ?? 'Pending'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-1.5 pt-2">
-              {(activeRun.customer_output.personas ?? []).map((p) => (
-                <Badge key={p.persona} variant="teal">
-                  {p.persona}
-                </Badge>
-              ))}
-            </CardContent>
-          </Card>
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {(activeRun.customer_output.personas ?? []).map((p) => (
+                  <Badge key={p.persona} variant="lime">
+                    {p.persona}
+                  </Badge>
+                ))}
+              </div>
+            </div>
 
-          <Card>
-            <CardHeader>
+            <div className="flex flex-col gap-3 p-5">
               <div className="flex items-center justify-between gap-2">
-                <CardTitle className="text-sm">Strategy Positioning</CardTitle>
+                <h3 className="font-display text-base font-semibold text-text-primary">
+                  Strategy Positioning
+                </h3>
                 <Badge variant="violet">Agent 03</Badge>
               </div>
-              <CardDescription>
+              <p className="text-xs leading-relaxed text-text-secondary">
                 {activeRun.strategy_output.positioning_statement ?? 'Pending'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-2">
+              </p>
               {activeRun.strategy_output.feasibility_warning && (
-                <p className="rounded-lg border border-amber/40 bg-[var(--mm-amber-soft)] p-2.5 text-xs text-[var(--mm-amber-text)]">
+                <p className="rounded-[4px] border border-amber/40 bg-[var(--mm-amber-soft)] p-2.5 text-xs text-[var(--mm-amber-text)]">
                   {activeRun.strategy_output.feasibility_warning}
                 </p>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </div>
       )}
     </div>

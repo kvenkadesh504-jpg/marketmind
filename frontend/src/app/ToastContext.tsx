@@ -3,22 +3,22 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { ToastContext, type ToastItem, type ToastVariant } from './toastContextDef';
 
 const VARIANT_STYLES: Record<ToastVariant, string> = {
-  success: 'border-teal/40 bg-navy text-text-primary',
-  error: 'border-rose/50 bg-navy text-text-primary',
-  warning: 'border-amber/50 bg-navy text-text-primary',
-  info: 'border-violet/40 bg-navy text-text-primary',
+  success: 'border-emerald/45 bg-surface text-text-primary',
+  error: 'border-rose/50 bg-surface text-text-primary',
+  warning: 'border-amber/50 bg-surface text-text-primary',
+  info: 'border-cobalt/40 bg-surface text-text-primary',
 };
 
 function ToastIcon({ variant }: { variant: ToastVariant }) {
   switch (variant) {
     case 'success':
-      return <CheckCircle2 className="h-4 w-4 shrink-0 text-teal" aria-hidden="true" />;
+      return <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald" aria-hidden="true" />;
     case 'error':
       return <XCircle className="h-4 w-4 shrink-0 text-rose" aria-hidden="true" />;
     case 'warning':
       return <AlertTriangle className="h-4 w-4 shrink-0 text-amber" aria-hidden="true" />;
     default:
-      return <Info className="h-4 w-4 shrink-0 text-violet" aria-hidden="true" />;
+      return <Info className="h-4 w-4 shrink-0 text-cobalt" aria-hidden="true" />;
   }
 }
 
@@ -45,13 +45,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-full max-w-sm flex-col gap-2"
+        className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2"
       >
         {toasts.map((item) => (
           <div
             key={item.id}
             role="status"
-            className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg ${VARIANT_STYLES[item.variant]}`}
+            className={`pointer-events-auto flex items-start gap-3 rounded-[6px] border px-4 py-3 shadow-lg ${VARIANT_STYLES[item.variant]}`}
           >
             <ToastIcon variant={item.variant} />
             <div className="min-w-0 flex-1">

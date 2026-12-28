@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 DataLabel = Literal[
     "Sample Business Profile",
+    "Unverified Baseline",
     "Forecast / Estimated Results",
     "Campaign Intelligence Report",
     "Verified Actuals",

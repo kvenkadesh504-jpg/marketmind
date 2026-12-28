@@ -43,20 +43,20 @@ export function DataTable<T>({
   return (
     <div
       className={cn(
-        'w-full overflow-x-auto rounded-[4px] border border-deep-blue bg-surface',
+        'w-full min-w-0 max-w-full overflow-x-auto rounded-[6px] border border-deep-blue bg-surface',
         className,
       )}
     >
       <table className="w-full border-collapse text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className="border-b border-deep-blue bg-navy">
+        <thead className="border-b border-deep-blue bg-surface-elevated/75">
           <tr>
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
                 className={cn(
-                  'px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary',
+                  'px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-text-secondary',
                   alignClasses[column.align ?? 'left'],
                   column.className,
                 )}
@@ -66,7 +66,7 @@ export function DataTable<T>({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-deep-blue/80">
+        <tbody className="divide-y divide-deep-blue/75">
           {isLoading ? (
             Array.from({ length: loadingRows }).map((_, rowIndex) => (
               <tr key={`skeleton-${rowIndex}`}>
@@ -88,7 +88,7 @@ export function DataTable<T>({
             data.map((row, index) => (
               <tr
                 key={getRowKey(row, index)}
-                className="transition-colors duration-100 hover:bg-surface-elevated/70"
+                className="transition-colors duration-100 hover:bg-canvas/70"
               >
                 {columns.map((column) => (
                   <td

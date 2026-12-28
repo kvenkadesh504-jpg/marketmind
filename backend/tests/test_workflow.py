@@ -65,10 +65,10 @@ def test_full_langgraph_workflow_approved(tmp_path: Path) -> None:
     assert final_state["workflow_status"] == "COMPLETED"
     assert final_state["errors"] == []
 
-    assert final_state["research_output"]["data_label"] == "Sample Business Profile"
-    assert final_state["customer_output"]["data_label"] == "Sample Business Profile"
-    assert len(final_state["personas"]) == 3
-    assert final_state["strategy_output"]["data_label"] == "Sample Business Profile"
+    assert final_state["research_output"]["data_label"] == "Unverified Baseline"
+    assert final_state["customer_output"]["data_label"] == "Unverified Baseline"
+    assert len(final_state["personas"]) >= 2
+    assert final_state["strategy_output"]["data_label"] == "Unverified Baseline"
     assert final_state["content_output"]["data_label"] == "Sample Business Profile"
     assert final_state["execution_output"]["data_label"] == "Forecast / Estimated Results"
     assert final_state["analytics_output"]["data_label"] == "Forecast / Estimated Results"
@@ -296,6 +296,21 @@ def test_streamlit_command_center_imports_shared_backend_and_runs(
     at = AppTest.from_file(str(STREAMLIT_APP_PATH), default_timeout=30).run()
     assert not at.exception
     assert len(at.card) >= 6
+
+    # Submitting blank form warns instead of running with hardcoded demo data
+    at.form_submit_button[0].click().run()
+    assert not at.exception
+    assert at.warning
+
+    # Fill generic user-provided business details and approve simulation
+    at.text_input(key="input_business_name").set_value("Test Studio")
+    at.text_input(key="input_industry").set_value("Education")
+    at.text_input(key="input_location").set_value("Chennai, Tamil Nadu")
+    at.text_input(key="input_offer").set_value("Introductory Workshop")
+    at.text_input(key="input_audience").set_value("University students")
+    at.text_input(key="input_goal").set_value("100 completed registrations in 30 days")
+    at.number_input(key="input_budget").set_value(10000.0)
+    at.selectbox(key="input_approval").set_value("APPROVED")
 
     at.form_submit_button[0].click().run()
     assert not at.exception

@@ -42,7 +42,7 @@ const traceColumns: readonly DataTableColumn<TraceRow>[] = [
     align: 'right',
     numeric: true,
     render: (row) => (
-      <span className="font-mono text-xs text-teal">
+      <span className="font-mono text-xs text-cobalt">
         {typeof row.duration_ms === 'number' ? `${row.duration_ms.toFixed(1)} ms` : '—'}
       </span>
     ),

@@ -94,11 +94,6 @@ export function AnalyticsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
-            Forecast vs. Verified Actuals
-          </span>
-        }
         title="Analytics & Data Provenance"
         description="Strict separation between modeled forecast estimates and verified live actual results."
         actions={
@@ -141,36 +136,38 @@ export function AnalyticsPage() {
         </Card>
       ) : displayedAnalytics ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-4">
-            <Card padding="sm">
-              <span className="text-xs text-text-secondary">Data Label</span>
-              <div className="mt-2">
-                <Badge
-                  variant={displayedAnalytics.data_status === 'REAL' ? 'emerald' : 'info'}
-                  size="md"
-                >
-                  {displayedAnalytics.data_label}
-                </Badge>
+          <div className="overflow-hidden rounded-[6px] border border-deep-blue bg-surface">
+            <div className="grid divide-y divide-deep-blue sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+              <div className="p-4">
+                <span className="text-xs text-text-secondary">Data Label</span>
+                <div className="mt-2">
+                  <Badge
+                    variant={displayedAnalytics.data_status === 'REAL' ? 'lime' : 'violet'}
+                    size="md"
+                  >
+                    {displayedAnalytics.data_label}
+                  </Badge>
+                </div>
               </div>
-            </Card>
-            <Card padding="sm">
-              <span className="text-xs text-text-secondary">Reporting Period</span>
-              <p className="mt-2 text-sm font-semibold text-text-primary">
-                {displayedAnalytics.reporting_period}
-              </p>
-            </Card>
-            <Card padding="sm">
-              <span className="text-xs text-text-secondary">Forecast Rows (SIMULATED)</span>
-              <p className="mt-2 font-mono text-xl font-semibold text-text-primary">
-                {displayedAnalytics.forecast_rows_count}
-              </p>
-            </Card>
-            <Card padding="sm">
-              <span className="text-xs text-text-secondary">Actual Rows (REAL)</span>
-              <p className="mt-2 font-mono text-xl font-semibold text-emerald">
-                {displayedAnalytics.actual_rows_count}
-              </p>
-            </Card>
+              <div className="p-4">
+                <span className="text-xs text-text-secondary">Reporting Period</span>
+                <p className="mt-2 text-sm font-semibold text-text-primary">
+                  {displayedAnalytics.reporting_period}
+                </p>
+              </div>
+              <div className="p-4">
+                <span className="text-xs text-text-secondary">Forecast Rows (SIMULATED)</span>
+                <p className="mt-2 font-mono text-xl font-semibold text-text-primary">
+                  {displayedAnalytics.forecast_rows_count}
+                </p>
+              </div>
+              <div className="p-4">
+                <span className="text-xs text-text-secondary">Actual Rows (REAL)</span>
+                <p className="mt-2 font-mono text-xl font-semibold text-emerald">
+                  {displayedAnalytics.actual_rows_count}
+                </p>
+              </div>
+            </div>
           </div>
 
           <DataTable

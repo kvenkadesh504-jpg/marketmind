@@ -10,11 +10,6 @@ export function OptimizationPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
-            Experimentation &amp; Feedback
-          </span>
-        }
         title="Optimization Center"
         description="Advisory recommendations, A/B evidence guardrails (minimum 30 conversions per variant & 0.005 lift), and feedback to strategy. Recommendations never auto-publish or modify campaigns without approval."
         badge={
@@ -24,8 +19,8 @@ export function OptimizationPage() {
         }
       />
 
-      <div className="flex items-start gap-3 rounded-xl border border-teal/40 bg-[var(--mm-teal-soft)] px-4 py-3 text-sm text-text-primary">
-        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-teal" aria-hidden="true" />
+      <div className="flex items-start gap-3 rounded-[6px] border border-emerald/35 bg-[var(--mm-sage-soft)] px-4 py-3 text-sm text-[var(--mm-sage-text)]">
+        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald" aria-hidden="true" />
         <span>
           <strong>Human-in-the-loop safeguard:</strong> Optimization recommendations are strictly
           advisory. They never alter live budgets, creative copy, or execution status without a

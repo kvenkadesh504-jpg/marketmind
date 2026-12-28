@@ -7,7 +7,11 @@
   --color-surface: var(--mm-surface);
   --color-surface-elevated: var(--mm-surface-elevated);
   --color-deep-blue: var(--mm-deep-blue);
+  --color-aubergine: var(--mm-aubergine);
   --color-cobalt: var(--mm-cobalt);
+  --color-lilac: var(--mm-lilac);
+  --color-lime: var(--mm-lime);
+  --color-lime-ink: var(--mm-lime-ink);
   --color-mist: var(--mm-mist);
   --color-sage: var(--mm-sage);
   --color-terracotta: var(--mm-terracotta);
@@ -33,7 +37,7 @@
     background-color: var(--mm-bg);
     color: var(--mm-text-primary);
     font-family: var(--mm-font-sans);
-    font-size: 15px;
+    font-size: 14.5px;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -45,8 +49,8 @@
   h1,
   h2 {
     font-family: var(--mm-font-display);
-    font-weight: 500;
-    letter-spacing: -0.015em;
+    font-weight: 600;
+    letter-spacing: -0.025em;
   }
 
   *,
@@ -56,8 +60,8 @@
   }
 
   ::selection {
-    background-color: var(--mm-teal-soft);
-    color: var(--mm-text-primary);
+    background-color: rgba(217, 139, 104, 0.32);
+    color: #202124;
   }
 
   * {

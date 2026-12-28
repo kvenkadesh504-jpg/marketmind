@@ -89,6 +89,35 @@ def _parse_positive_float(raw_value: str | None, default: float) -> float:
         return default
 
 
+_PLACEHOLDER_PREFIXES: tuple[str, ...] = (
+    "your_",
+    "your-",
+    "replace_",
+    "replace-",
+    "change_",
+    "changeme",
+    "placeholder",
+    "xxx",
+    "example",
+    "<",
+)
+
+
+def _is_configured_api_key(raw_value: str | None) -> bool:
+    """Return True only when an API key looks genuinely populated (not empty/placeholder)."""
+    if not raw_value:
+        return False
+    cleaned = raw_value.strip().strip('"').strip("'").strip()
+    if len(cleaned) < 12:
+        return False
+    low = cleaned.lower()
+    if low in {"none", "null", "false", "true", "undefined", "n/a", "na"}:
+        return False
+    if any(low.startswith(prefix) for prefix in _PLACEHOLDER_PREFIXES):
+        return False
+    return True
+
+
 def _parse_non_negative_int(raw_value: str | None, default: int) -> int:
     try:
         parsed = int(raw_value) if raw_value is not None else default
@@ -129,6 +158,6 @@ def get_settings() -> Settings:
         ),
         rag_mode=_parse_rag_mode(os.getenv("RAG_MODE")),
         rag_min_score=_parse_positive_float(os.getenv("RAG_MIN_SCORE"), 0.15),
-        has_gemini_key=bool(os.getenv("GEMINI_API_KEY", "").strip()),
-        has_groq_key=bool(os.getenv("GROQ_API_KEY", "").strip()),
+        has_gemini_key=_is_configured_api_key(os.getenv("GEMINI_API_KEY")),
+        has_groq_key=_is_configured_api_key(os.getenv("GROQ_API_KEY")),
     )

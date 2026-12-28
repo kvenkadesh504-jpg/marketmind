@@ -65,7 +65,7 @@ export function SixAgentGrid() {
         return {
           ...agent,
           ...resolveTraceStatus('Market Research Agent', hasOut, activeRun),
-          provenance: out?.data_label ?? 'Sample Business Profile',
+          provenance: out?.data_label ?? 'Business Input',
           detail: hasOut
             ? `${out?.competitors?.length ?? 0} competitor baselines · ${out?.candidate_search_terms?.length ?? 0} search terms`
             : agent.domain,
@@ -77,7 +77,7 @@ export function SixAgentGrid() {
         return {
           ...agent,
           ...resolveTraceStatus('Customer Intelligence Agent', hasOut, activeRun),
-          provenance: out?.data_label ?? 'Sample Business Profile',
+          provenance: out?.data_label ?? 'Business Input',
           detail: hasOut
             ? `${out?.personas?.length ?? 0} persona hypotheses · ${out?.objections?.length ?? 0} barriers`
             : agent.domain,
@@ -89,7 +89,7 @@ export function SixAgentGrid() {
         return {
           ...agent,
           ...resolveTraceStatus('Marketing Strategy Agent', hasOut, activeRun),
-          provenance: out?.data_label ?? 'Sample Business Profile',
+          provenance: out?.data_label ?? 'Business Input',
           detail: hasOut
             ? `${out?.channel_split?.length ?? 0} channels · ${out?.calendar_phases?.length ?? 0} calendar phases`
             : agent.domain,
@@ -101,7 +101,7 @@ export function SixAgentGrid() {
         return {
           ...agent,
           ...resolveTraceStatus('Creative Content Agent', hasOut, activeRun),
-          provenance: out?.data_label ?? 'Sample Business Profile',
+          provenance: out?.data_label ?? 'Business Input',
           detail: hasOut
             ? `${out?.variants?.length ?? 0} ad variants · Brand Guard ${activeRun?.brand_guard_output?.overall_status ?? 'PENDING'}`
             : agent.domain,
@@ -163,7 +163,7 @@ export function SixAgentGrid() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold text-text-primary">
+          <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-text-primary">
             Six-Agent LangGraph Orchestration
           </h2>
           <p className="text-xs text-text-secondary">
@@ -199,22 +199,36 @@ export function SixAgentGrid() {
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {cards.map((agent) => (
-          <Card key={agent.id} variant="interactive" padding="sm">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-xs text-text-secondary">
-                0{agent.order} · {agent.id}
-              </span>
-              <StatusIndicator status={agent.status} label={agent.text} />
+      <div className="w-full min-w-0 rounded-[6px] border border-deep-blue bg-deep-blue">
+        <div className="grid w-full min-w-0 gap-px rounded-[5px] sm:grid-cols-2 xl:grid-cols-3">
+          {cards.map((agent) => (
+            <div
+              key={agent.id}
+              className="flex min-w-0 flex-col justify-between gap-2.5 bg-surface p-4 transition-colors duration-150 hover:bg-canvas/75"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-[11px] font-medium text-cobalt">
+                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] bg-surface-elevated text-[10px] font-semibold text-text-primary">
+                    0{agent.order}
+                  </span>
+                  <span className="truncate">{agent.id}</span>
+                </span>
+                <StatusIndicator status={agent.status} label={agent.text} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-display text-[15px] font-semibold text-text-primary">
+                  {agent.name}
+                </h3>
+                <p className="mt-1 break-words text-xs leading-relaxed text-text-secondary">
+                  {agent.detail}
+                </p>
+              </div>
+              <div className="pt-1">
+                <Badge variant={agent.order >= 5 ? 'info' : 'violet'}>{agent.provenance}</Badge>
+              </div>
             </div>
-            <h3 className="mt-2 text-sm font-semibold text-text-primary">{agent.name}</h3>
-            <p className="mt-1 text-xs text-text-secondary">{agent.detail}</p>
-            <div className="mt-3">
-              <Badge variant={agent.order >= 5 ? 'info' : 'violet'}>{agent.provenance}</Badge>
-            </div>
-          </Card>
-        ))}
+          ))}
+        </div>
       </div>
 
       {activeRun && (
@@ -231,13 +245,15 @@ export function SixAgentGrid() {
               <Badge variant="neutral">Status: {activeRun.workflow_status}</Badge>
             </div>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3 pt-3 sm:flex-row sm:items-end">
-            <Input
-              label="Reviewer note (optional)"
-              placeholder="e.g., Approved for Campaign Preview simulation"
-              value={feedbackNote}
-              onChange={(e) => setFeedbackNote(e.target.value)}
-            />
+          <CardContent className="flex min-w-0 flex-col gap-3 pt-3 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1">
+              <Input
+                label="Reviewer note (optional)"
+                placeholder="e.g., Approved for Campaign Preview simulation"
+                value={feedbackNote}
+                onChange={(e) => setFeedbackNote(e.target.value)}
+              />
+            </div>
             <div className="flex flex-wrap gap-2 shrink-0">
               <Button
                 variant="primary"

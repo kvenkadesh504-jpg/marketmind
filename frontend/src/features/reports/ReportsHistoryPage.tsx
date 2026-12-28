@@ -1,4 +1,4 @@
-import { RefreshCw, Search } from 'lucide-react';
+import { ChevronDown, RefreshCw, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
@@ -170,11 +170,6 @@ export function ReportsHistoryPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        eyebrow={
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
-            Audit Trail &amp; Executive Brief
-          </span>
-        }
         title="Reports & History"
         description="Executive campaign intelligence report alongside searchable, filterable run history."
         actions={
@@ -192,7 +187,7 @@ export function ReportsHistoryPage() {
       {isLoadingReport ? (
         <Skeleton className="h-48" />
       ) : report ? (
-        <Card>
+        <Card className="border-t-4 border-t-[#B65338]">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -207,7 +202,7 @@ export function ReportsHistoryPage() {
                 <Badge
                   variant={
                     report.brand_guard_status === 'PASS'
-                      ? 'teal'
+                      ? 'lime'
                       : report.brand_guard_status === 'REJECT'
                         ? 'danger'
                         : 'warning'
@@ -215,7 +210,7 @@ export function ReportsHistoryPage() {
                 >
                   Brand Guard: {report.brand_guard_status}
                 </Badge>
-                <Badge variant={report.approval_status === 'APPROVED' ? 'teal' : 'warning'}>
+                <Badge variant={report.approval_status === 'APPROVED' ? 'lime' : 'warning'}>
                   Approval: {report.approval_status}
                 </Badge>
               </div>
@@ -249,32 +244,42 @@ export function ReportsHistoryPage() {
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-text-primary">
-            SQLite Persisted Runs ({filteredRuns.length} / {runs.length})
+          <h2 className="font-display text-lg font-semibold text-text-primary">
+            Workflow Run History ({filteredRuns.length} / {runs.length})
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
               <input
+                id="reports-search"
+                name="reports-search"
                 type="search"
                 aria-label="Search workflow runs"
                 placeholder="Search run ID, business, goal..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-9 w-60 rounded-lg border border-deep-blue bg-surface pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-teal"
+                className="h-9 w-full sm:w-60 rounded-[4px] border border-deep-blue bg-surface pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/20"
               />
             </div>
-            <select
-              aria-label="Filter runs by workflow status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 rounded-lg border border-deep-blue bg-surface pl-3 pr-8 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-teal"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="AWAITING_HUMAN_APPROVAL">Awaiting Approval</option>
-              <option value="FAILED">Failed</option>
-            </select>
+            <div className="relative inline-flex items-center">
+              <select
+                id="reports-status-filter"
+                name="reports-status-filter"
+                aria-label="Filter runs by workflow status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="h-9 appearance-none rounded-[4px] border border-deep-blue bg-surface pl-3 pr-9 text-xs text-text-primary focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/20 cursor-pointer"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="AWAITING_HUMAN_APPROVAL">Awaiting Approval</option>
+                <option value="FAILED">Failed</option>
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-text-secondary"
+                aria-hidden="true"
+              />
+            </div>
           </div>
         </div>
 

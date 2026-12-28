@@ -27,12 +27,18 @@ const competitorColumns: readonly DataTableColumn<ApiCompetitorProfile>[] = [
   {
     key: 'name',
     header: 'Competitor',
+    className: 'whitespace-nowrap',
     render: (r) => <span className="font-medium text-text-primary">{r.competitor_name}</span>,
   },
   { key: 'audience', header: 'Target Audience', render: (r) => r.target_audience },
   { key: 'themes', header: 'Content Themes', render: (r) => r.content_themes },
   { key: 'offer', header: 'Public Offer', render: (r) => r.public_price_or_offer },
-  { key: 'checked', header: 'Checked', render: (r) => r.date_checked },
+  {
+    key: 'checked',
+    header: 'Checked',
+    className: 'whitespace-nowrap font-mono text-xs text-text-secondary',
+    render: (r) => r.date_checked,
+  },
 ];
 
 const personaColumns: readonly DataTableColumn<ApiPersonaProfile>[] = [
@@ -154,13 +160,8 @@ export function AgentsWorkbenchPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
-            Six Specialized Agents
-          </span>
-        }
         title="Six-Agent Workbench"
-        description="Inspect structured outputs, Brand Guard validation results, RAG citations, and sign-up governance rules produced by each LangGraph node."
+        description="Inspect structured outputs, Brand Guard validation results, RAG citations, and sign-up governance rules produced by each orchestration stage."
         badge={
           activeRun ? (
             <Badge variant="violet" size="md">
@@ -175,8 +176,7 @@ export function AgentsWorkbenchPage() {
           <CardHeader>
             <CardTitle>No active workflow run</CardTitle>
             <CardDescription>
-              Launch a workflow from the Command Center or load a saved run from Report &amp;
-              History.
+              Launch a workflow from the Dashboard or load a saved run from Reports &amp; History.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -198,7 +198,7 @@ export function AgentsWorkbenchPage() {
                   <div className="flex items-center justify-between gap-2">
                     <CardTitle>Market Research Agent</CardTitle>
                     <Badge variant="violet">
-                      {activeRun.research_output.data_label ?? 'Sample Business Profile'}
+                      {activeRun.research_output.data_label ?? 'Business Input'}
                     </Badge>
                   </div>
                   <CardDescription>{activeRun.research_output.summary}</CardDescription>
@@ -207,7 +207,7 @@ export function AgentsWorkbenchPage() {
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="rounded-lg border border-deep-blue bg-navy p-4">
                       <h4 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                        Key Validation Questions (G2)
+                        Key Validation Questions
                       </h4>
                       <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-text-primary">
                         {(activeRun.research_output.key_questions_to_validate ?? []).map((q) => (
@@ -245,7 +245,7 @@ export function AgentsWorkbenchPage() {
                 <div className="flex items-center justify-between gap-2">
                   <CardTitle>Customer Intelligence Agent</CardTitle>
                   <Badge variant="violet">
-                    {activeRun.customer_output.data_label ?? 'Sample Business Profile'}
+                    {activeRun.customer_output.data_label ?? 'Business Input'}
                   </Badge>
                 </div>
                 <CardDescription>{activeRun.customer_output.priority_segment}</CardDescription>
@@ -289,7 +289,7 @@ export function AgentsWorkbenchPage() {
                 <div className="flex items-center justify-between gap-2">
                   <CardTitle>Marketing Strategy Agent</CardTitle>
                   <Badge variant="violet">
-                    {activeRun.strategy_output.data_label ?? 'Sample Business Profile'}
+                    {activeRun.strategy_output.data_label ?? 'Business Input'}
                   </Badge>
                 </div>
                 <CardDescription>{activeRun.strategy_output.positioning_statement}</CardDescription>
@@ -329,7 +329,7 @@ export function AgentsWorkbenchPage() {
                   <div className="flex items-center justify-between gap-2">
                     <CardTitle>Creative Content Agent</CardTitle>
                     <Badge variant="violet">
-                      {activeRun.content_output.data_label ?? 'Sample Business Profile'}
+                      {activeRun.content_output.data_label ?? 'Business Input'}
                     </Badge>
                   </div>
                   <CardDescription>
@@ -406,10 +406,8 @@ export function AgentsWorkbenchPage() {
                   emptyDescription="Approve this run at the Human Approval checkpoint to run Campaign Execution simulation."
                 />
                 {activeRun.execution_output.signup_form_rules && (
-                  <div className="rounded-lg border border-deep-blue bg-navy p-4 text-xs text-text-secondary">
-                    <p className="font-semibold text-text-primary">
-                      Sign-Up Form Governance Rules (M3)
-                    </p>
+                  <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-4 text-xs text-text-secondary">
+                    <p className="font-semibold text-text-primary">Sign-Up Form Governance Rules</p>
                     <pre className="mt-2 overflow-x-auto font-mono text-text-secondary">
                       {JSON.stringify(activeRun.execution_output.signup_form_rules, null, 2)}
                     </pre>

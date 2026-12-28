@@ -8,8 +8,8 @@ export interface SkeletonProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const variantClasses: Record<SkeletonVariant, string> = {
-  text: 'h-4 w-full rounded',
-  rectangular: 'h-24 w-full rounded-lg',
+  text: 'h-4 w-full rounded-[3px]',
+  rectangular: 'h-24 w-full rounded-[6px]',
   circular: 'h-10 w-10 rounded-full',
 };
 

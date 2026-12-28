@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
@@ -102,15 +102,10 @@ export function CampaignsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
-            Planning &amp; Simulation
-          </span>
-        }
         title="Campaign Management"
         description="Inspect Campaign Planning Service checks, channel budget allocations, sign-up form consent rules, and searchable SIMULATION MODE execution rows."
         badge={
-          <Badge variant="warning" size="md">
+          <Badge variant="lime" size="md">
             Simulation Mode Only
           </Badge>
         }
@@ -125,34 +120,38 @@ export function CampaignsPage() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-            <Card padding="sm">
-              <span className="text-xs font-medium text-text-secondary">Campaign Status</span>
-              <p className="mt-1.5 font-mono text-sm font-semibold text-text-primary">
-                {activeRun.campaign_status}
-              </p>
-            </Card>
-            <Card padding="sm">
-              <span className="text-xs font-medium text-text-secondary">Planning Service</span>
-              <div className="mt-1.5">
-                <Badge variant={plan?.status === 'READY' ? 'teal' : 'warning'} size="md">
-                  {plan?.status ?? 'PENDING'}
-                </Badge>
+          <div className="overflow-hidden rounded-[6px] border border-deep-blue bg-surface">
+            <div className="grid divide-y divide-deep-blue sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+              <div className="p-4">
+                <span className="text-xs font-medium text-text-secondary">Campaign Status</span>
+                <p className="mt-1.5 font-mono text-sm font-semibold text-text-primary">
+                  {activeRun.campaign_status}
+                </p>
               </div>
-            </Card>
-            <Card padding="sm">
-              <span className="text-xs font-medium text-text-secondary">Budget Allocated</span>
-              <p className="mt-1.5 font-mono text-lg font-semibold text-text-primary">
-                {formatInrCurrency(plan?.total_allocated_inr ?? activeRun.total_budget)}
-              </p>
-            </Card>
-            <Card padding="sm">
-              <span className="text-xs font-medium text-text-secondary">Schedule &amp; Pairs</span>
-              <p className="mt-1.5 font-mono text-lg font-semibold text-text-primary">
-                {plan?.schedule_days ?? activeRun.campaign_duration_days}d ·{' '}
-                {plan?.ab_pair_count ?? 0} A/B
-              </p>
-            </Card>
+              <div className="p-4">
+                <span className="text-xs font-medium text-text-secondary">Planning Service</span>
+                <div className="mt-1.5">
+                  <Badge variant={plan?.status === 'READY' ? 'lime' : 'warning'} size="md">
+                    {plan?.status ?? 'PENDING'}
+                  </Badge>
+                </div>
+              </div>
+              <div className="p-4">
+                <span className="text-xs font-medium text-text-secondary">Budget Allocated</span>
+                <p className="mt-1.5 font-mono text-lg font-semibold text-text-primary">
+                  {formatInrCurrency(plan?.total_allocated_inr ?? activeRun.total_budget)}
+                </p>
+              </div>
+              <div className="p-4">
+                <span className="text-xs font-medium text-text-secondary">
+                  Schedule &amp; Pairs
+                </span>
+                <p className="mt-1.5 font-mono text-lg font-semibold text-text-primary">
+                  {plan?.schedule_days ?? activeRun.campaign_duration_days}d ·{' '}
+                  {plan?.ab_pair_count ?? 0} A/B
+                </p>
+              </div>
+            </div>
           </div>
 
           {plan?.readiness_note && (
@@ -177,34 +176,44 @@ export function CampaignsPage() {
 
           <section className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-text-primary">
+              <h2 className="font-display text-lg font-semibold text-text-primary">
                 Simulated Channel Execution ({filteredRows.length})
               </h2>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
                   <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
                   <input
+                    id="campaigns-search"
+                    name="campaigns-search"
                     type="search"
                     aria-label="Search simulated rows"
                     placeholder="Search channel or variant..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="h-9 w-52 rounded-lg border border-deep-blue bg-surface pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-teal"
+                    className="h-9 w-full sm:w-52 rounded-[4px] border border-deep-blue bg-surface pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/20"
                   />
                 </div>
-                <select
-                  aria-label="Filter simulated rows by channel"
-                  value={channelFilter}
-                  onChange={(e) => setChannelFilter(e.target.value)}
-                  className="h-9 rounded-lg border border-deep-blue bg-surface pl-3 pr-8 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-teal"
-                >
-                  <option value="ALL">All Channels</option>
-                  {channels.map((ch) => (
-                    <option key={ch} value={ch}>
-                      {ch}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative inline-flex items-center">
+                  <select
+                    id="campaigns-channel-filter"
+                    name="campaigns-channel-filter"
+                    aria-label="Filter simulated rows by channel"
+                    value={channelFilter}
+                    onChange={(e) => setChannelFilter(e.target.value)}
+                    className="h-9 appearance-none rounded-[4px] border border-deep-blue bg-surface pl-3 pr-9 text-xs text-text-primary focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/20 cursor-pointer"
+                  >
+                    <option value="ALL">All Channels</option>
+                    {channels.map((ch) => (
+                      <option key={ch} value={ch}>
+                        {ch}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-text-secondary"
+                    aria-hidden="true"
+                  />
+                </div>
               </div>
             </div>
 
@@ -227,7 +236,7 @@ export function CampaignsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <pre className="overflow-x-auto rounded-lg border border-deep-blue bg-canvas p-3.5 font-mono text-xs text-text-secondary">
+                <pre className="overflow-x-auto rounded-[4px] border border-deep-blue bg-surface p-3.5 font-mono text-xs text-text-secondary">
                   {JSON.stringify(activeRun.execution_output.signup_form_rules, null, 2)}
                 </pre>
               </CardContent>

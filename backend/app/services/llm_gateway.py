@@ -23,7 +23,7 @@ T = TypeVar("T", bound=BaseModel)
 GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 _KEY_TOKEN_PATTERN = re.compile(
-    r"(AIza[0-9A-Za-z\-_]{10,}|gsk_[0-9A-Za-z]{10,}|Bearer\s+[0-9A-Za-z\-_\.]{10,})"
+    r"(AIza[0-9A-Za-z\-_]{10,}|AQ\.[0-9A-Za-z\-_\.]{10,}|gsk_[0-9A-Za-z]{10,}|Bearer\s+[0-9A-Za-z\-_\.]{10,})"
 )
 
 

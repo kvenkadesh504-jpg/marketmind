@@ -1,18 +1,25 @@
-import { Database, Lock, Plug, Server, Sparkles } from 'lucide-react';
+import { Database, Lock, Plug, RefreshCw, Server, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
-import {
-  Badge,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  StatusIndicator,
-} from '@/components/ui';
+import { Button, StatusIndicator } from '@/components/ui';
 
 export function IntegrationsPage() {
-  const { health } = useWorkflow();
+  const { notify } = useToast();
+  const { health, refreshHealth } = useWorkflow();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await refreshHealth();
+    setIsRefreshing(false);
+    notify({
+      title: 'Status refreshed',
+      description: 'Updated backend, database, and provider readiness.',
+      variant: 'info',
+    });
+  };
 
   const integrations = [
     {
@@ -62,41 +69,52 @@ export function IntegrationsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-cobalt">
-            Connectivity &amp; Boundaries
-          </span>
-        }
         title="Integration Center"
         description="Live backend service and provider readiness flags. Credentials remain strictly server-side."
-        badge={
-          <Badge variant="teal" size="md">
-            Zero Client Secrets
-          </Badge>
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            isLoading={isRefreshing}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+            onClick={() => void handleRefresh()}
+          >
+            Check Status
+          </Button>
         }
       />
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {integrations.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Card key={item.name} variant="interactive">
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-deep-blue bg-navy text-teal">
-                    <Icon className="h-4 w-4" aria-hidden="true" />
+      <div className="overflow-hidden rounded-[6px] border border-deep-blue bg-deep-blue">
+        <div className="grid gap-px md:grid-cols-2 lg:grid-cols-3">
+          {integrations.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.name}
+                className="flex flex-col justify-between gap-3 bg-surface p-5 transition-colors duration-150 hover:bg-canvas/75"
+              >
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-[5px] border border-[#202124] bg-[#202124] text-[#D98B68]">
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <StatusIndicator status={item.status} label={item.label} />
                   </div>
-                  <StatusIndicator status={item.status} label={item.label} />
+                  <div>
+                    <h3 className="font-display text-base font-semibold text-text-primary">
+                      {item.name}
+                    </h3>
+                    <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-text-muted">
+                      {item.category}
+                    </p>
+                  </div>
                 </div>
-                <CardTitle className="mt-2 text-base">{item.name}</CardTitle>
-                <CardDescription>{item.category}</CardDescription>
-              </CardHeader>
-              <CardContent className="pt-2">
-                <p className="text-xs text-text-secondary">{item.detail}</p>
-              </CardContent>
-            </Card>
-          );
-        })}
+                <p className="text-xs leading-relaxed text-text-secondary">{item.detail}</p>
+              </div>
+            );
+          })}
+          <div className="hidden bg-canvas/60 lg:block" aria-hidden="true" />
+        </div>
       </div>
     </div>
   );

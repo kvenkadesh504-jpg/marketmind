@@ -70,8 +70,8 @@ export function TabsList({ className, children, 'aria-label': ariaLabel }: TabsL
       aria-label={ariaLabel}
       className={cn(
         variant === 'pill'
-          ? 'inline-flex items-center gap-1 rounded-lg border border-deep-blue bg-navy p-1'
-          : 'flex items-center gap-6 border-b border-deep-blue',
+          ? 'inline-flex items-center gap-1 rounded-[5px] border border-deep-blue bg-surface-elevated/70 p-1'
+          : 'flex items-center gap-6 overflow-x-auto overflow-y-hidden border-b border-deep-blue pb-px',
         className,
       )}
     >
@@ -106,15 +106,15 @@ export function TabsTrigger({ value, disabled = false, className, children }: Ta
         'disabled:opacity-50 disabled:pointer-events-none',
         variant === 'pill'
           ? cn(
-              'rounded-[2px] px-3 py-1.5',
+              'rounded-[4px] px-3 py-1.5 whitespace-nowrap',
               isActive
-                ? 'bg-surface text-text-primary border border-deep-blue'
-                : 'text-text-secondary border border-transparent hover:text-text-primary',
+                ? 'bg-cobalt text-[var(--mm-primary-fg)]'
+                : 'text-text-secondary hover:text-text-primary',
             )
           : cn(
-              '-mb-px border-b-2 pb-2.5 pt-1',
+              '-mb-px border-b-2 pb-2.5 pt-1 whitespace-nowrap',
               isActive
-                ? 'border-cobalt text-text-primary'
+                ? 'border-cobalt text-text-primary font-semibold'
                 : 'border-transparent text-text-secondary hover:text-text-primary',
             ),
         className,
