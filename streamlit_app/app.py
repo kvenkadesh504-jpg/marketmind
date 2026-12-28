@@ -1,4 +1,4 @@
-"""MarketMind AI — Enterprise AI Marketing Command Center (Streamlit UI Adapter)."""
+"""MarketMind AI — Enterprise AI Marketing Command Center (Streamlit UI)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import streamlit as st  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.database import get_workflow_run, init_db, list_workflow_runs  # noqa: E402
 from app.models import BusinessGoalInput  # noqa: E402
-from app.orchestration import run_marketing_workflow  # noqa: E402
+from app.orchestration import resume_workflow_after_approval, run_marketing_workflow  # noqa: E402
 from dashboard import (  # noqa: E402
     render_agent_outputs,
     render_budget_and_performance_charts,
@@ -26,11 +26,31 @@ from dashboard import (  # noqa: E402
     render_run_history,
     render_six_agent_cards,
 )
+from dashboard.components import (  # noqa: E402
+    format_approval_status,
+    format_workflow_status,
+    render_approval_controls,
+)
 
 st.set_page_config(
-    page_title="MarketMind AI — Neo-Luxury Intelligence",
-    page_icon=":material/hub:",
+    page_title="MarketMind AI — Marketing Intelligence Platform",
+    page_icon=":material/layers:",
     layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+_APPROVAL_OPTION_LABELS: dict[str, str] = {
+    "PENDING": "Pause for review before preview (Recommended)",
+    "APPROVED": "Approve & run full preview forecast immediately",
+    "REVISION_REQUESTED": "Hold draft for revision",
+    "REJECTED": "Block preview execution",
+}
+
+_DEFAULT_PROHIBITED_CLAIMS = (
+    "Guaranteed jobs, placements, income, or outcomes\n"
+    "Unverified certifications or accreditations\n"
+    "Invented testimonials, ratings, partnerships, or discounts\n"
+    "Invented statistics, unsupported superlatives, or false urgency"
 )
 
 
@@ -47,48 +67,79 @@ def _load_saved_run(run_id: str) -> None:
     if record is not None:
         st.session_state["active_run_id"] = run_id
         st.session_state["active_state"] = record["state"]
+        st.toast(f"Loaded {record['state'].get('business_name', run_id)}", icon=":material/history:")
+
+
+def _handle_approval_decision(run_id: str, decision: str, feedback_note: str) -> None:
+    settings = get_settings()
+    updated = resume_workflow_after_approval(
+        run_id,
+        decision,
+        feedback_note=feedback_note.strip() or None,
+        persist=True,
+        db_path=settings.database_path,
+    )
+    if updated is not None:
+        st.session_state["active_run_id"] = run_id
+        st.session_state["active_state"] = updated
+        st.success(
+            f"Approval updated to **{format_approval_status(decision)}** · "
+            f"Workflow: {format_workflow_status(str(updated.get('workflow_status', '')))}",
+            icon=":material/check_circle:",
+        )
+        st.rerun()
+
+
+def _parse_lines(raw: str) -> list[str]:
+    return [line.strip() for line in raw.replace(",", "\n").splitlines() if line.strip()]
 
 
 def _render_goal_form() -> None:
-    with st.form("business_goal_form"):
-        st.subheader("Campaign Preview brief & orchestration trigger", icon=":material/tune:")
+    with st.form("business_goal_form", border=True):
+        st.subheader("Create campaign brief", icon=":material/edit_document:")
         st.caption(
-            "Enter your business details below and run to generate Forecast / Estimated Results."
+            "Complete the sections below to generate market research, personas, strategy, ad drafts, and Forecast / Estimated Results."
         )
 
+        st.markdown("**1. Business & offer**")
         col_a, col_b = st.columns(2)
         with col_a:
             business_name = st.text_input(
                 "Business name",
                 value="",
-                placeholder="Enter your business name",
+                placeholder="e.g., Horizon Coffee Roasters",
                 key="input_business_name",
             )
+            location = st.text_input(
+                "Location / market",
+                value="",
+                placeholder="e.g., Bengaluru, Karnataka",
+                key="input_location",
+            )
+        with col_b:
             industry = st.text_input(
                 "Industry",
                 value="",
                 placeholder="e.g., Retail, SaaS, Education, Healthcare",
                 key="input_industry",
             )
-            location = st.text_input(
-                "Location",
-                value="",
-                placeholder="e.g., City, State / Country",
-                key="input_location",
-            )
-        with col_b:
             product_or_offer = st.text_input(
-                "Product / offer",
+                "Product or offer",
                 value="",
-                placeholder="e.g., Core product, service, or offer",
+                placeholder="e.g., Core product, service, or campaign offer",
                 key="input_offer",
             )
+
+        st.markdown("**2. Audience & objective**")
+        col_aud, col_goal = st.columns(2)
+        with col_aud:
             target_audience = st.text_input(
                 "Target audience",
                 value="",
-                placeholder="e.g., Primary customer segment",
+                placeholder="e.g., Primary customer segment to reach",
                 key="input_audience",
             )
+        with col_goal:
             campaign_goal = st.text_input(
                 "Campaign goal",
                 value="",
@@ -96,14 +147,7 @@ def _render_goal_form() -> None:
                 key="input_goal",
             )
 
-        human_approval = st.selectbox(
-            "Human Approval checkpoint",
-            options=["PENDING", "APPROVED", "REVISION_REQUESTED", "REJECTED"],
-            index=0,
-            key="input_approval",
-            help="Controls whether LangGraph proceeds from Creative Content + Brand Guard into Simulated Execution & Analytics.",
-        )
-
+        st.markdown("**3. Budget, schedule & approval mode**")
         col_budget, col_days, col_target = st.columns(3)
         with col_budget:
             total_budget = st.number_input(
@@ -115,7 +159,7 @@ def _render_goal_form() -> None:
             )
         with col_days:
             campaign_duration_days = st.number_input(
-                "Campaign duration (days)",
+                "Duration (days)",
                 min_value=1,
                 max_value=365,
                 value=30,
@@ -131,12 +175,58 @@ def _render_goal_form() -> None:
                 key="input_target_registrations",
             )
 
-        submitted = st.form_submit_button(
-            "Run Campaign Preview",
-            type="primary",
-            icon=":material/play_arrow:",
-            width="stretch",
+        human_approval = st.selectbox(
+            "Review & approval mode",
+            options=["PENDING", "APPROVED", "REVISION_REQUESTED", "REJECTED"],
+            format_func=lambda opt: _APPROVAL_OPTION_LABELS.get(opt, opt),
+            index=0,
+            key="input_approval",
+            help="Choose whether to pause for manual review after Brand Guard checks before generating forecast projections.",
         )
+
+        with st.expander("Brand guidelines & conversion rules (optional)", icon=":material/tune:"):
+            col_tone, col_conv = st.columns(2)
+            with col_tone:
+                brand_tone = st.text_input(
+                    "Brand tone",
+                    value="Professional, clear, helpful, honest",
+                    key="input_brand_tone",
+                )
+            with col_conv:
+                primary_conversion = st.text_input(
+                    "Primary conversion action",
+                    value="Completed sign-up or lead form",
+                    key="input_primary_conversion",
+                )
+            col_app, col_proh = st.columns(2)
+            with col_app:
+                approved_claims_text = st.text_area(
+                    "Approved claims (one per line)",
+                    value="",
+                    placeholder="Add verified facts or claims Brand Guard may approve",
+                    height=96,
+                    key="input_approved_claims",
+                )
+            with col_proh:
+                prohibited_claims_text = st.text_area(
+                    "Prohibited claims (one per line)",
+                    value=_DEFAULT_PROHIBITED_CLAIMS,
+                    height=96,
+                    key="input_prohibited_claims",
+                )
+
+        col_note, col_btn = st.columns([3, 1], vertical_alignment="center")
+        with col_note:
+            st.caption(
+                "Simulation only — no live ads are published, no real budget is spent, and no emails are sent."
+            )
+        with col_btn:
+            submitted = st.form_submit_button(
+                "Run Campaign Preview",
+                type="primary",
+                icon=":material/play_arrow:",
+                width="stretch",
+            )
 
     if submitted:
         if (
@@ -147,7 +237,17 @@ def _render_goal_form() -> None:
             or not campaign_goal.strip()
         ):
             st.warning(
-                "Please fill in Business name, Location, Product/offer, Target audience, and Campaign goal."
+                "Please fill in Business name, Location / market, Product or offer, Target audience, and Campaign goal.",
+                icon=":material/warning:",
+                title="Missing campaign details",
+            )
+            return
+
+        if float(total_budget) <= 0:
+            st.warning(
+                "Enter a proposed campaign budget greater than ₹0 before launching.",
+                icon=":material/warning:",
+                title="Budget required",
             )
             return
 
@@ -162,16 +262,11 @@ def _render_goal_form() -> None:
             campaign_duration_days=int(campaign_duration_days),
             total_budget=float(total_budget),
             target_registrations=int(target_registrations),
-            primary_conversion="Completed sign-up or lead form",
+            primary_conversion=primary_conversion.strip() or "Completed sign-up or lead form",
             secondary_conversion="General enquiry",
-            brand_tone="Professional, clear, helpful, honest",
-            approved_claims=[],
-            prohibited_claims=[
-                "Guaranteed jobs, placements, income, or outcomes",
-                "Unverified certifications or accreditations",
-                "Invented testimonials, ratings, partnerships, or discounts",
-                "Invented statistics, unsupported superlatives, or false urgency",
-            ],
+            brand_tone=brand_tone.strip() or "Professional, clear, helpful, honest",
+            approved_claims=_parse_lines(approved_claims_text),
+            prohibited_claims=_parse_lines(prohibited_claims_text),
             human_approval_decision=human_approval,  # type: ignore[arg-type]
         )
         run_id, final_state = run_marketing_workflow(
@@ -182,7 +277,8 @@ def _render_goal_form() -> None:
         st.session_state["active_run_id"] = run_id
         st.session_state["active_state"] = final_state
         st.success(
-            f"LangGraph workflow finished (`{final_state.get('workflow_status')}`) and persisted to SQLite as `{run_id}`.",
+            f"Campaign workflow completed for **{business_name.strip()}** · "
+            f"Status: {format_workflow_status(str(final_state.get('workflow_status', '')))}",
             icon=":material/check_circle:",
         )
 
@@ -193,8 +289,9 @@ def main() -> None:
     _init_session_state()
 
     with st.sidebar:
-        st.title("MarketMind AI", anchor=False)
-        st.caption("AI Marketing Command Center")
+        st.markdown("### :material/layers: MarketMind AI")
+        st.caption("Marketing Intelligence Platform")
+
         nav_section = st.radio(
             "Navigation",
             options=[
@@ -203,76 +300,93 @@ def main() -> None:
                 "Campaign Intelligence Report",
                 "SQLite History",
             ],
+            captions=[
+                "Overview & campaign brief",
+                "Review outputs & approve",
+                "Executive summary & export",
+                "Saved campaign runs",
+            ],
+            label_visibility="collapsed",
             key="sidebar_nav",
         )
 
+        st.space("small")
+
         active_state = st.session_state.get("active_state")
-        with st.card("Business Profile", icon=":material/business:", border=True):
+        with st.card("Business profile", icon=":material/storefront:", border=True):
             if active_state:
                 st.markdown(f"**{active_state.get('business_name', 'Active Business')}**")
                 st.caption(
                     f"{active_state.get('location', '')}\n\n"
                     f"Budget: ₹{float(active_state.get('total_budget', 0)):,.0f} · "
-                    f"{active_state.get('campaign_duration_days', 30)}d\n\n"
-                    "Verified Actuals: 0 live campaigns"
+                    f"{active_state.get('campaign_duration_days', 30)} days\n\n"
+                    f"Status: {format_workflow_status(str(active_state.get('workflow_status', 'IDLE')))}"
                 )
             else:
-                st.caption("No business entered yet. Fill in the form to launch a workflow.")
+                st.caption("No active business yet. Submit a brief to populate this profile.")
 
-        with st.card("Architecture & security", icon=":material/shield:", border=True):
+        with st.expander("System details", icon=":material/shield:"):
             st.caption(
-                "Agents: 6 (LangGraph)\n\n"
-                "Storage: SQLite (local)\n\n"
-                f"Gemini API: {'Configured' if settings.has_gemini_key else 'Deferred (Offline Preview Mode)'}"
+                "Orchestration: 6 specialized agents\n\n"
+                "Storage: Local SQLite history\n\n"
+                f"Gemini API: {'Configured' if settings.has_gemini_key else 'Offline preview mode'}\n\n"
+                "Execution: Simulation only"
             )
 
-    st.title("MarketMind AI — AI Marketing Command Center", icon=":material/hub:", anchor=False)
-    st.caption(
-        "Enterprise multi-agent marketing intelligence · "
-        "Forecast / Estimated Results are strictly separated from Verified Actuals."
-    )
-
     if nav_section == "Command Center":
+        st.title("Command Center", anchor=False)
+        st.caption(
+            "Plan campaigns, monitor workflow progress, and compare Forecast / Estimated Results separately from live data."
+        )
         _render_goal_form()
         active_state = st.session_state.get("active_state")
 
         if active_state:
             render_demo_banner(active_state)
+            render_approval_controls(active_state, _handle_approval_decision, key_prefix="cc")
             render_six_agent_cards(active_state)
             render_kpi_cards(active_state)
             render_budget_and_performance_charts(active_state)
-            render_execution_timeline(active_state)
             render_agent_outputs(active_state)
             render_final_report(active_state)
+            render_execution_timeline(active_state)
         else:
             render_data_separation_banner(None)
             render_six_agent_cards({})
             render_kpi_cards({})
 
     elif nav_section == "Agent Workbench":
+        st.title("Agent Workbench", anchor=False)
+        st.caption("Inspect each stage output, compliance checks, and approve forecast execution.")
         active_state = st.session_state.get("active_state")
         if active_state:
             render_demo_banner(active_state)
+            render_approval_controls(active_state, _handle_approval_decision, key_prefix="wb")
             render_six_agent_cards(active_state)
             render_agent_outputs(active_state)
+            render_execution_timeline(active_state)
         else:
             st.info(
-                "No active Campaign Preview run in this session. Execute a run in Command Center or load one from SQLite History.",
+                "No active campaign run in this session. Submit a brief in Command Center or load a saved run from SQLite History.",
                 icon=":material/info:",
             )
 
     elif nav_section == "Campaign Intelligence Report":
+        st.title("Campaign Intelligence Report", anchor=False)
+        st.caption("Executive summary, KPI scorecard, recommendations, and downloadable report.")
         active_state = st.session_state.get("active_state")
         if active_state:
             render_demo_banner(active_state)
             render_final_report(active_state)
         else:
             st.info(
-                "No Campaign Intelligence Report generated yet. Run the Campaign Preview workflow in Command Center first.",
+                "No Campaign Intelligence Report generated yet. Run a campaign brief in Command Center first.",
                 icon=":material/info:",
             )
 
     elif nav_section == "SQLite History":
+        st.title("SQLite History", anchor=False)
+        st.caption("Browse and reload previously saved marketing intelligence runs.")
         runs = list_workflow_runs(limit=25, db_path=settings.database_path)
         render_run_history(runs, _load_saved_run)
         if st.session_state.get("active_state"):

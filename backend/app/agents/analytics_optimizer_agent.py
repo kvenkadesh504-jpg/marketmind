@@ -135,8 +135,8 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
     actual_rows = separated["actual_rows"]
 
     duration_days = int(state.get("campaign_duration_days", 30))
-    target_registrations = int(state.get("target_registrations", 200))
-    total_budget = float(state.get("total_budget", 10000.0))
+    target_registrations = int(state.get("target_registrations", 100))
+    total_budget = float(state.get("total_budget", 0.0))
     reporting_period = f"Forecast Period (Day 1–{duration_days})"
 
     impressions = sum(int(r.get("impressions", 0)) for r in rows)
@@ -232,15 +232,15 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
     def _offline_narrative() -> _OptimizationNarrative:
         recommendations = [
             (
-                f"Projected Registrations reached {registrations} vs. target {target_registrations} on "
-                f"₹{total_budget:,.0f}; prioritize campus community and low-CPC local channels to lower CPL."
+                f"Projected conversions reached {registrations} vs. target {target_registrations} on "
+                f"₹{total_budget:,.0f}; prioritize lower-CPC organic and community channels to reduce CPL."
             ),
             "Hold A/B test winner declaration until each variant achieves sufficient sample conversions.",
             "Keep Forecast / Estimated Results strictly separated from Verified Actuals.",
         ]
         feedback = (
             f"Forecast / Estimated Results feedback to Strategy: Estimated CPL is ₹{cpl:,.2f} (target ₹50.00). "
-            "Shift marginal budget toward Campus Community & Consented Email while tightening Search keyword intent."
+            "Shift marginal budget toward organic community & consented email channels while tightening Search keyword intent."
             if cpl is not None
             else "Forecast / Estimated Results feedback to Strategy: Insufficient estimated clicks to compute CPL."
         )

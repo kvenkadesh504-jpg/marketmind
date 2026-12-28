@@ -9,13 +9,14 @@ from app.agents.analytics_optimizer_agent import (
     run_analytics_optimizer_agent,
 )
 from app.agents.content_agent import run_content_agent
-from app.data.demo_data import CODEUP_DEFAULT_INPUT
+from app.data.demo_data import CODEUP_APPROVED_CTAS, CODEUP_DEFAULT_INPUT
 from app.database.db import get_workflow_run, list_agent_outputs
 from app.models.schemas import BusinessGoalInput, ContentOutput, ContentVariant, RetrievedSourceItem
 from app.orchestration.graph import (
     resume_workflow_after_approval,
     run_marketing_workflow,
 )
+from app.rag import GENERIC_GOVERNANCE_SOURCE
 from app.services.brand_guard import (
     evaluate_claim_safety,
     validate_ab_pair_integrity,
@@ -62,7 +63,11 @@ def test_brand_guard_pass_on_compliant_pair() -> None:
             _compliant_variant("01-B", cta="Register for a Free Introductory Session"),
         ]
     }
-    result = validate_content_with_brand_guard(content, retrieved_chunks=[])
+    result = validate_content_with_brand_guard(
+        content,
+        approved_ctas=CODEUP_APPROVED_CTAS,
+        retrieved_chunks=[],
+    )
     assert result["overall_status"] == "PASS"
     assert result["passed_count"] == 2
     assert result["review_count"] == 0
@@ -387,7 +392,7 @@ def test_authoritative_rag_provenance_overwrites_spoofed_llm_sources(monkeypatch
     output = run_content_agent({"brand_tone": "Clear", "product_or_offer": "Python courses"})
     chunk_ids = [s["chunk_id"] for s in output["retrieved_sources"]]
     assert "SPOOFED#chunk-999" not in chunk_ids
-    assert all(s["source"] == "Day 1 Marketing Team Handoff.pdf" for s in output["retrieved_sources"])
+    assert all(s["source"] == GENERIC_GOVERNANCE_SOURCE for s in output["retrieved_sources"])
 
 
 def test_ab_evaluation_uses_actual_per_variant_rows_and_separates_real_rows() -> None:

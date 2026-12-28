@@ -12,6 +12,8 @@ from app.agents.content_agent import run_content_agent
 from app.config.settings import get_settings
 from app.rag import (
     CODEUP_BRAND_DOCUMENTS,
+    GENERIC_BRAND_GOVERNANCE_DOCUMENTS,
+    GENERIC_GOVERNANCE_SOURCE,
     BrandKnowledgeStore,
     chunk_brand_documents,
     format_retrieved_context,
@@ -192,7 +194,27 @@ def test_content_agent_passes_retrieved_context_to_llm_gateway(
 
     assert len(captured_system_instructions) == 1
     assert "[BRAND KNOWLEDGE CONTEXT - REFERENCE ONLY]" in captured_system_instructions[0]
-    assert "Day 1 Marketing Team Handoff.pdf" in captured_system_instructions[0]
+    assert GENERIC_GOVERNANCE_SOURCE in captured_system_instructions[0]
+    assert "CodeUp" not in captured_system_instructions[0]
     assert len(output["retrieved_sources"]) >= 1
-    assert all(s["source"] == "Day 1 Marketing Team Handoff.pdf" for s in output["retrieved_sources"])
+    assert all(s["source"] == GENERIC_GOVERNANCE_SOURCE for s in output["retrieved_sources"])
     get_settings.cache_clear()
+
+
+def test_default_rag_ingestion_excludes_codeup_claims(tmp_path: Path) -> None:
+    """Default governance ingestion must never contaminate unrelated businesses with CodeUp data."""
+    store = BrandKnowledgeStore(persist_dir=tmp_path / "generic_chroma", rag_mode="chroma")
+    count = store.ensure_ingested()
+    assert count == len(chunk_brand_documents(GENERIC_BRAND_GOVERNANCE_DOCUMENTS))
+
+    result = store.retrieve(
+        "approved claims prohibited claims brand voice CTAs Python Java CodeUp",
+        top_k=10,
+    )
+    assert len(result.results) >= 1
+    combined_text = " ".join(chunk.text for chunk in result.results)
+    assert "codeup" not in combined_text.lower()
+    assert "python" not in combined_text.lower()
+    assert "java" not in combined_text.lower()
+    assert "free introductory session" not in combined_text.lower()
+    assert all(chunk.source == GENERIC_GOVERNANCE_SOURCE for chunk in result.results)

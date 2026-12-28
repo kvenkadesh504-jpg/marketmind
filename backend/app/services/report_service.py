@@ -8,12 +8,12 @@ from app.models.schemas import FinalMarketingReport, KpiSummaryItem
 
 
 def build_final_marketing_report(state: dict[str, Any]) -> dict[str, Any]:
-    """Assemble structured Final Marketing Report clearly stamped DEMO DATA."""
-    business_name = str(state.get("business_name", "CodeUp Academy"))
-    location = str(state.get("location", "Coimbatore, Tamil Nadu"))
+    """Assemble structured Final Marketing Report with honest data provenance labels."""
+    business_name = str(state.get("business_name") or "Business").strip()
+    location = str(state.get("location") or "Target market").strip()
     campaign_goal = str(state.get("campaign_goal", ""))
     duration_days = int(state.get("campaign_duration_days", 30))
-    total_budget = float(state.get("total_budget", 10000.0))
+    total_budget = float(state.get("total_budget", 0.0))
     approval_status = state.get("approval_status", "PENDING")
     approval_feedback_note = str(state.get("approval_feedback_note") or "").strip()
     review_reasons = list(state.get("review_reasons") or [])
@@ -67,7 +67,7 @@ def build_final_marketing_report(state: dict[str, Any]) -> dict[str, Any]:
         kpis=kpis,
         recommendations=recommendations,
         disclaimer=(
-            "Sample Business Profile & Forecast / Estimated Results: All performance figures are modeled estimates, "
+            "Forecast / Estimated Results: All performance figures are modeled estimates, "
             "not verified live campaign outcomes. No real advertising spend or automated emails occurred."
         ),
     )

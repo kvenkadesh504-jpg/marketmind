@@ -1,5 +1,6 @@
-import { Play } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronDown, Play, RotateCcw } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
 import {
@@ -12,7 +13,15 @@ import {
   Input,
   Select,
 } from '@/components/ui';
+import { formatBrandGuardStatus, formatWorkflowStatus } from '@/lib';
 import type { ApprovalDecision, BusinessGoalInputPayload } from '@/types';
+
+const DEFAULT_PROHIBITED_CLAIMS = [
+  'Guaranteed jobs, placements, income, or outcomes',
+  'Unverified certifications or accreditations',
+  'Invented testimonials, ratings, partnerships, or discounts',
+  'Invented statistics, unsupported superlatives, or false urgency',
+];
 
 const BLANK_INPUT: BusinessGoalInputPayload = {
   business_name: '',
@@ -28,20 +37,30 @@ const BLANK_INPUT: BusinessGoalInputPayload = {
   secondary_conversion: 'General enquiry',
   brand_tone: 'Professional, clear, helpful, honest',
   approved_claims: [],
-  prohibited_claims: [
-    'Guaranteed jobs, placements, income, or outcomes',
-    'Unverified certifications or accreditations',
-    'Invented testimonials, ratings, partnerships, or discounts',
-    'Invented statistics, unsupported superlatives, or false urgency',
-  ],
+  prohibited_claims: DEFAULT_PROHIBITED_CLAIMS,
   human_approval_decision: 'PENDING',
 };
+
+function parseListInput(raw: string): string[] {
+  return raw
+    .split(/\r?\n|,/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
 
 export function CampaignBriefForm() {
   const { notify } = useToast();
   const { isRunningWorkflow, startWorkflow } = useWorkflow();
   const [formState, setFormState] = useState<BusinessGoalInputPayload>(BLANK_INPUT);
+  const [approvedText, setApprovedText] = useState('');
+  const [prohibitedText, setProhibitedText] = useState(DEFAULT_PROHIBITED_CLAIMS.join('\n'));
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [lastCreated, setLastCreated] = useState<{
+    businessName: string;
+    status: string;
+    guard: string;
+  } | null>(null);
 
   const updateField = <K extends keyof BusinessGoalInputPayload>(
     key: K,
@@ -49,6 +68,14 @@ export function CampaignBriefForm() {
   ) => {
     setValidationError(null);
     setFormState((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleReset = () => {
+    setFormState(BLANK_INPUT);
+    setApprovedText('');
+    setProhibitedText(DEFAULT_PROHIBITED_CLAIMS.join('\n'));
+    setValidationError(null);
+    setLastCreated(null);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -61,6 +88,11 @@ export function CampaignBriefForm() {
       product_or_offer: formState.product_or_offer.trim(),
       target_audience: formState.target_audience.trim(),
       campaign_goal: formState.campaign_goal.trim(),
+      brand_tone: formState.brand_tone.trim() || 'Professional, clear, helpful, honest',
+      primary_conversion: formState.primary_conversion.trim() || 'Completed sign-up or lead form',
+      secondary_conversion: formState.secondary_conversion.trim() || 'General enquiry',
+      approved_claims: parseListInput(approvedText),
+      prohibited_claims: parseListInput(prohibitedText),
     };
 
     if (
@@ -71,16 +103,30 @@ export function CampaignBriefForm() {
       !cleaned.campaign_goal
     ) {
       setValidationError(
-        'Please fill in all required business and campaign fields before running.',
+        'Please complete Business name, Location, Product or offer, Target audience, and Campaign goal.',
       );
+      return;
+    }
+
+    if (cleaned.total_budget <= 0) {
+      setValidationError('Please enter a proposed campaign budget greater than ₹0.');
       return;
     }
 
     const created = await startWorkflow(cleaned);
     if (created) {
+      const statusLabel = formatWorkflowStatus(created.workflow_status);
+      const guardLabel = formatBrandGuardStatus(
+        created.brand_guard_output?.overall_status ?? 'PENDING',
+      );
+      setLastCreated({
+        businessName: created.business_name,
+        status: statusLabel,
+        guard: guardLabel,
+      });
       notify({
-        title: `Workflow ${created.run_id} finished`,
-        description: `Status: ${created.workflow_status} · Brand Guard: ${created.brand_guard_output?.overall_status ?? 'PENDING'}`,
+        title: `Workflow ready for ${created.business_name}`,
+        description: `Status: ${statusLabel} · Brand Guard: ${guardLabel}`,
         variant:
           created.workflow_status === 'COMPLETED'
             ? 'success'
@@ -98,28 +144,56 @@ export function CampaignBriefForm() {
           <div>
             <CardTitle>Campaign Brief</CardTitle>
             <CardDescription>
-              Enter your business details, budget, schedule, and approval mode to run the six-agent
-              workflow.
+              Describe your business, audience, objective, and budget assumptions to generate a
+              structured marketing plan and simulation.
             </CardDescription>
           </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+            onClick={handleReset}
+          >
+            Clear Form
+          </Button>
         </div>
       </CardHeader>
 
       <CardContent>
-        <form onSubmit={(e) => void handleSubmit(e)} className="flex w-full min-w-0 flex-col gap-4">
+        <form onSubmit={(e) => void handleSubmit(e)} className="flex w-full min-w-0 flex-col gap-5">
           {validationError && (
             <p
               role="alert"
-              className="rounded-[4px] border border-rose/40 bg-[var(--mm-rose-soft)] px-3 py-2 text-xs text-[var(--mm-rose-text)]"
+              className="rounded-[4px] border border-rose/40 bg-[var(--mm-rose-soft)] px-3.5 py-2.5 text-xs text-[var(--mm-rose-text)]"
             >
               {validationError}
             </p>
           )}
 
+          {lastCreated && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-emerald/40 bg-[var(--mm-sage-soft)] px-4 py-3 text-xs text-[var(--mm-sage-text)]">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald" aria-hidden="true" />
+                <span>
+                  Campaign generated for <strong>{lastCreated.businessName}</strong> ·{' '}
+                  {lastCreated.status} · Brand Guard: {lastCreated.guard}
+                </span>
+              </div>
+              <Link
+                to="/workflow"
+                className="inline-flex items-center gap-1 font-semibold text-text-primary hover:underline"
+              >
+                Open Strategy Workflow
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+
           <div className="grid min-w-0 gap-4 md:grid-cols-2">
             <Input
               label="Business name"
-              placeholder="Enter your business name"
+              placeholder="e.g., Horizon Coffee Roasters"
               required
               value={formState.business_name}
               onChange={(e) => updateField('business_name', e.target.value)}
@@ -131,8 +205,8 @@ export function CampaignBriefForm() {
               onChange={(e) => updateField('industry', e.target.value)}
             />
             <Input
-              label="Location"
-              placeholder="e.g., City, State / Country"
+              label="Location / Market"
+              placeholder="e.g., Bengaluru, Karnataka"
               required
               value={formState.location}
               onChange={(e) => updateField('location', e.target.value)}
@@ -147,7 +221,7 @@ export function CampaignBriefForm() {
             <div className="md:col-span-2">
               <Input
                 label="Target audience"
-                placeholder="e.g., Primary customer segment you want to reach"
+                placeholder="e.g., Remote founders and design teams aged 25–42"
                 required
                 value={formState.target_audience}
                 onChange={(e) => updateField('target_audience', e.target.value)}
@@ -164,19 +238,19 @@ export function CampaignBriefForm() {
               onChange={(e) => updateField('campaign_goal', e.target.value)}
             />
             <Select
-              label="Initial Human Approval checkpoint"
+              label="Review & approval mode"
               value={formState.human_approval_decision}
               onChange={(e) =>
                 updateField('human_approval_decision', e.target.value as ApprovalDecision)
               }
               options={[
-                { value: 'PENDING', label: 'PENDING — Pause at Human Approval checkpoint' },
-                { value: 'APPROVED', label: 'APPROVED — Run full 6-agent simulation' },
+                { value: 'PENDING', label: 'Pause for review before simulation (Recommended)' },
+                { value: 'APPROVED', label: 'Run full strategy & forecast simulation immediately' },
                 {
                   value: 'REVISION_REQUESTED',
-                  label: 'REVISION_REQUESTED — Hold for revision',
+                  label: 'Hold draft for team revision',
                 },
-                { value: 'REJECTED', label: 'REJECTED — Block campaign execution' },
+                { value: 'REJECTED', label: 'Block simulation execution' },
               ]}
             />
           </div>
@@ -185,7 +259,7 @@ export function CampaignBriefForm() {
             <Input
               label="Proposed budget (₹)"
               type="number"
-              min={0}
+              min={1}
               step={500}
               placeholder="e.g., 10000"
               monospace
@@ -220,9 +294,73 @@ export function CampaignBriefForm() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          {/* Expandable Brand Guidelines & Conversion Definitions */}
+          <div className="rounded-[5px] border border-deep-blue bg-canvas/50">
+            <button
+              type="button"
+              onClick={() => setAdvancedOpen((prev) => !prev)}
+              aria-expanded={advancedOpen}
+              className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-medium text-text-secondary transition-colors hover:text-text-primary cursor-pointer"
+            >
+              <span>Brand guidelines &amp; conversion definitions (optional)</span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-150 ${advancedOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+            {advancedOpen && (
+              <div className="grid gap-4 border-t border-deep-blue p-4 md:grid-cols-2">
+                <Input
+                  label="Brand tone"
+                  placeholder="e.g., Clear, confident, warm"
+                  value={formState.brand_tone}
+                  onChange={(e) => updateField('brand_tone', e.target.value)}
+                />
+                <Input
+                  label="Primary conversion action"
+                  placeholder="e.g., Completed sign-up or demo booking"
+                  value={formState.primary_conversion}
+                  onChange={(e) => updateField('primary_conversion', e.target.value)}
+                />
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="brief-approved-claims"
+                    className="text-xs font-medium text-text-secondary"
+                  >
+                    Approved claims (one per line or comma-separated)
+                  </label>
+                  <textarea
+                    id="brief-approved-claims"
+                    rows={3}
+                    value={approvedText}
+                    onChange={(e) => setApprovedText(e.target.value)}
+                    placeholder="Add verified facts or claims Brand Guard should allow..."
+                    className="w-full rounded-[4px] border border-[var(--mm-border-strong)] bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="brief-prohibited-claims"
+                    className="text-xs font-medium text-text-secondary"
+                  >
+                    Prohibited claims (one per line)
+                  </label>
+                  <textarea
+                    id="brief-prohibited-claims"
+                    rows={3}
+                    value={prohibitedText}
+                    onChange={(e) => setProhibitedText(e.target.value)}
+                    className="w-full rounded-[4px] border border-[var(--mm-border-strong)] bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <p className="text-xs text-text-secondary">
-              Simulation only. No real advertising spend or live emails are sent.
+              Simulation only. No live ads are published, no real money is spent, and no external
+              emails are sent.
             </p>
             <Button
               type="submit"
@@ -230,7 +368,7 @@ export function CampaignBriefForm() {
               isLoading={isRunningWorkflow}
               leftIcon={<Play className="h-4 w-4" />}
             >
-              Run Multi-Agent Workflow
+              Generate Marketing Plan
             </Button>
           </div>
         </form>

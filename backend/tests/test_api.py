@@ -53,16 +53,22 @@ def test_cors_blocks_unlisted_origin(api_client: TestClient) -> None:
     assert "access-control-allow-origin" not in response.headers
 
 
-def test_default_business_profile_returns_six_agents_and_sample_brief(api_client: TestClient) -> None:
+def test_default_business_profile_returns_six_agents_and_blank_template(api_client: TestClient) -> None:
     response = api_client.get("/api/v1/business-profile/default")
     assert response.status_code == 200
 
     body = response.json()
-    assert body["data_label"] == "Sample Business Profile"
-    assert body["default_input"]["business_name"] == "CodeUp Academy"
+    assert body["data_label"] == "Unverified Baseline"
+    assert body["default_input"]["business_name"] == ""
+    assert body["default_input"]["location"] == ""
+    assert body["default_input"]["total_budget"] == 0.0
+    assert body["default_input"]["human_approval_decision"] == "PENDING"
     assert len(body["agents"]) == 6
-    assert len(body["personas"]) == 3
-    assert len(body["benchmark_ads"]) == 10
+    assert body["personas"] == []
+    assert body["competitors"] == []
+    assert body["benchmark_ads"] == []
+    assert "Learn More" in body["approved_ctas"]
+    assert "CodeUp Academy" not in response.text
 
 
 def test_workflow_run_approved_persists_and_returns_analytics(api_client: TestClient) -> None:

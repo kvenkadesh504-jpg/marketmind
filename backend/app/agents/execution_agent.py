@@ -1,4 +1,4 @@
-"""Agent 5: Campaign Execution Agent (Day 1 simulated execution & form rules)."""
+"""Agent 5: Campaign Execution Agent (simulated execution & consented form rules)."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ from app.simulator.campaign_simulator import simulate_campaign_performance
 
 def run_execution_agent(state: dict[str, Any]) -> dict[str, Any]:
     """
-    Prepare sign-up form governance rules and execute Day 1 campaign simulation.
+    Prepare sign-up form governance rules and execute simulated campaign preview.
     Never publishes real ads or sends real emails.
     """
-    total_budget = float(state.get("total_budget", 10000.0))
+    total_budget = float(state.get("total_budget", 0.0))
     duration_days = int(state.get("campaign_duration_days", 30))
     strategy_output = state.get("strategy_output") or {}
     content_output = state.get("content_output") or {}
@@ -33,14 +33,14 @@ def run_execution_agent(state: dict[str, Any]) -> dict[str, Any]:
         data_label="Forecast / Estimated Results",
         campaign_status="SIMULATED_COMPLETED",
         signup_form_rules={
-            "required_fields": ["full_name", "email", "status", "course_interest", "email_consent"],
+            "required_fields": ["full_name", "email", "audience_segment", "offer_interest", "email_consent"],
             "optional_fields": ["city"],
             "auto_captured": ["utm_source"],
             "email_consent_default": False,
             "email_requires_consent": True,
             "deduplication_rule": "Count one registration per unique email address.",
             "real_personal_data_used": False,
-            "demo_disclosure_required": True,
+            "simulation_disclosure_required": True,
         },
         simulated_rows=simulated_rows,
         notes=(

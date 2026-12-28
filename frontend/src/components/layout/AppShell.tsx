@@ -1,20 +1,17 @@
 import {
-  Activity,
   BarChart3,
-  Bot,
   Briefcase,
   ChevronDown,
   FileText,
   GitBranch,
   Layers,
+  LayoutDashboard,
   Megaphone,
   Menu,
   Moon,
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
-  Plug,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -28,20 +25,34 @@ import { cn, formatInrCurrency } from '@/lib';
 interface NavItem {
   to: string;
   label: string;
-  icon: typeof Activity;
+  icon: typeof LayoutDashboard;
+  secondaryPaths?: readonly string[];
 }
 
-const NAV_ITEMS: ReadonlyArray<NavItem> = [
-  { to: '/', label: 'Dashboard', icon: Activity },
+const PRIMARY_NAV_ITEMS: ReadonlyArray<NavItem> = [
+  { to: '/', label: 'Overview', icon: LayoutDashboard },
   { to: '/workspace', label: 'Workspace', icon: Briefcase },
-  { to: '/workflow', label: 'Workflow', icon: GitBranch },
-  { to: '/agents', label: 'Agents', icon: Bot },
+  {
+    to: '/workflow',
+    label: 'Strategy Workflow',
+    icon: GitBranch,
+    secondaryPaths: ['/agents'],
+  },
   { to: '/campaigns', label: 'Campaigns', icon: Megaphone },
-  { to: '/content', label: 'Content', icon: Palette },
-  { to: '/analytics', label: 'Analytics', icon: BarChart3 },
-  { to: '/optimization', label: 'Optimization', icon: Sparkles },
-  { to: '/integrations', label: 'Integrations', icon: Plug },
+  { to: '/content', label: 'Content Studio', icon: Palette },
+  {
+    to: '/analytics',
+    label: 'Performance',
+    icon: BarChart3,
+    secondaryPaths: ['/optimization'],
+  },
   { to: '/reports', label: 'Reports', icon: FileText },
+];
+
+const SECONDARY_ROUTE_LABELS: ReadonlyArray<{ prefix: string; label: string }> = [
+  { prefix: '/agents', label: 'Agent Details' },
+  { prefix: '/optimization', label: 'Optimization' },
+  { prefix: '/integrations', label: 'Integrations' },
 ];
 
 const SIDEBAR_STORAGE_KEY = 'marketmind-sidebar-collapsed';
@@ -57,9 +68,62 @@ export function AppShell({ children }: { children: ReactNode }) {
     return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
   });
 
-  const activeNavItem =
-    NAV_ITEMS.find((item) => (item.to === '/' ? pathname === '/' : pathname.startsWith(item.to))) ??
-    NAV_ITEMS[0]!;
+  const activeMobileLabel =
+    SECONDARY_ROUTE_LABELS.find((entry) => pathname.startsWith(entry.prefix))?.label ??
+    PRIMARY_NAV_ITEMS.find((item) =>
+      item.to === '/' ? pathname === '/' : pathname.startsWith(item.to),
+    )?.label ??
+    'Overview';
+
+  const renderNavLink = (item: NavItem, isCompact: boolean) => {
+    const Icon = item.icon;
+    const isSecondaryActive =
+      item.secondaryPaths?.some((prefix) => pathname.startsWith(prefix)) ?? false;
+
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        end={item.to === '/'}
+        title={isCompact ? item.label : undefined}
+        onClick={() => setMobileNavOpen(false)}
+        className={({ isActive }) => {
+          const active = isActive || isSecondaryActive;
+          return cn(
+            'group relative flex items-center rounded-[5px] py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D98B68]/60',
+            isCompact ? 'justify-center px-2' : 'gap-3 px-3',
+            active
+              ? 'bg-[var(--mm-sidebar-active)] text-[var(--mm-sidebar-text)]'
+              : 'text-[var(--mm-sidebar-secondary)] hover:bg-[var(--mm-sidebar-hover)] hover:text-[var(--mm-sidebar-text)]',
+          );
+        }}
+      >
+        {({ isActive }) => {
+          const active = isActive || isSecondaryActive;
+          return (
+            <>
+              {active && !isCompact && (
+                <span
+                  className="absolute left-0 top-2 bottom-2 w-[2.5px] rounded-r-full bg-[#B65338]"
+                  aria-hidden="true"
+                />
+              )}
+              <Icon
+                className={cn(
+                  'h-4 w-4 shrink-0 transition-colors duration-150',
+                  active
+                    ? 'text-[#D98B68]'
+                    : 'text-[var(--mm-sidebar-muted)] group-hover:text-[var(--mm-sidebar-secondary)]',
+                )}
+                aria-hidden="true"
+              />
+              {!isCompact && <span className="truncate tracking-[-0.005em]">{item.label}</span>}
+            </>
+          );
+        }}
+      </NavLink>
+    );
+  };
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -70,20 +134,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   const renderSidebar = (isCompact: boolean, onCloseMobile?: () => void) => (
-    <div className="flex h-full flex-col justify-between gap-4 p-3.5 text-[var(--mm-sidebar-text)]">
+    <div className="flex h-full flex-col justify-between gap-4 px-3 py-4 text-[var(--mm-sidebar-text)]">
       <div className="flex flex-col gap-5">
         <div
           className={cn(
-            'flex items-center gap-2.5',
+            'flex items-center gap-2.5 border-b border-[var(--mm-sidebar-border)] pb-4',
             isCompact ? 'justify-center' : 'justify-between px-1.5',
           )}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border border-[#D98B68]/40 bg-cobalt text-[#F5F0E7]">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border border-[#D98B68]/35 bg-cobalt text-[#F5F0E7]">
               <Layers className="h-4 w-4" aria-hidden="true" />
             </div>
             {!isCompact && (
-              <p className="font-display truncate text-[17px] font-semibold leading-tight tracking-[-0.02em] text-[var(--mm-sidebar-text)]">
+              <p className="font-display truncate text-[16.5px] font-semibold leading-tight tracking-[-0.02em] text-[var(--mm-sidebar-text)]">
                 MarketMind AI
               </p>
             )}
@@ -101,52 +165,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav aria-label="Primary navigation" className="flex flex-col gap-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                title={isCompact ? item.label : undefined}
-                onClick={() => setMobileNavOpen(false)}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center rounded-[5px] py-2 text-[13.5px] font-medium transition-colors duration-150',
-                    isCompact ? 'justify-center px-2' : 'justify-between gap-2.5 px-2.5',
-                    isActive
-                      ? 'bg-[var(--mm-sidebar-active)] text-[var(--mm-sidebar-text)] border border-[#B65338]/60'
-                      : 'border border-transparent text-[var(--mm-sidebar-secondary)] hover:bg-[var(--mm-sidebar-hover)] hover:text-[var(--mm-sidebar-text)]',
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <Icon
-                        className={cn(
-                          'h-4 w-4 shrink-0',
-                          isActive ? 'text-[#D98B68]' : 'text-[var(--mm-sidebar-muted)]',
-                        )}
-                        aria-hidden="true"
-                      />
-                      {!isCompact && <span className="truncate">{item.label}</span>}
-                    </span>
-                    {!isCompact && isActive && (
-                      <span
-                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D98B68]"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </>
-                )}
-              </NavLink>
-            );
-          })}
+          {PRIMARY_NAV_ITEMS.map((item) => renderNavLink(item, isCompact))}
         </nav>
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 border-t border-[var(--mm-sidebar-border)] pt-3">
         {!isCompact && (
           <div className="rounded-[5px] border border-[var(--mm-sidebar-border)] bg-[var(--mm-sidebar-surface)]">
             <button
@@ -209,7 +232,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside
         className={cn(
           'hidden shrink-0 border-r border-[var(--mm-sidebar-border)] bg-[var(--mm-sidebar-bg)] transition-[width] duration-200 lg:block',
-          collapsed ? 'w-[68px]' : 'w-56',
+          collapsed ? 'w-[68px]' : 'w-60',
         )}
       >
         <div className="sticky top-0 h-screen overflow-y-auto">{renderSidebar(collapsed)}</div>
@@ -243,7 +266,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Menu className="h-4 w-4" />
             </Button>
             <span className="truncate text-sm font-medium text-text-primary lg:hidden">
-              {activeNavItem.label}
+              {activeMobileLabel}
             </span>
           </div>
 

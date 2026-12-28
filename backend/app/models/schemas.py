@@ -235,9 +235,29 @@ class AgentMetadataItem(BaseModel):
     domain: str
 
 
+class BusinessGoalTemplate(BaseModel):
+    """Blank generic template returned by /business-profile/default without prefilled client data."""
+
+    business_name: str = ""
+    industry: str = ""
+    product_or_offer: str = ""
+    location: str = ""
+    target_audience: str = ""
+    campaign_goal: str = ""
+    campaign_duration_days: int = 30
+    total_budget: float = 0.0
+    target_registrations: int = 100
+    primary_conversion: str = "Completed sign-up or lead form"
+    secondary_conversion: str = "General enquiry"
+    brand_tone: str = "Professional, clear, helpful, honest"
+    approved_claims: list[str] = Field(default_factory=list)
+    prohibited_claims: list[str] = Field(default_factory=list)
+    human_approval_decision: ApprovalDecision = "PENDING"
+
+
 class BusinessProfileDefaultResponse(BaseModel):
-    data_label: DataLabel = "Sample Business Profile"
-    default_input: BusinessGoalInput
+    data_label: DataLabel = "Unverified Baseline"
+    default_input: BusinessGoalTemplate
     personas: list[PersonaProfile]
     competitors: list[CompetitorProfile]
     benchmark_ads: list[dict[str, str]]

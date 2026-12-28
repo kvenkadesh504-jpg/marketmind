@@ -16,14 +16,14 @@ from app.rag.embeddings import (
     embed_text_vector,
 )
 from app.rag.knowledge_docs import (
-    CODEUP_BRAND_DOCUMENTS,
+    GENERIC_BRAND_GOVERNANCE_DOCUMENTS,
     BrandCategory,
     BrandGuidelineChunk,
     BrandGuidelineDocument,
     chunk_brand_documents,
 )
 
-COLLECTION_NAME = "marketmind_brand_guidelines"
+COLLECTION_NAME = "marketmind_governance_guidelines"
 _WORD_RE = re.compile(r"[a-z0-9]{2,}")
 
 
@@ -65,7 +65,7 @@ class BrandKnowledgeRetrievalResult:
 
 
 class BrandKnowledgeStore:
-    """Manages ingestion and retrieval of CodeUp Academy brand guidelines."""
+    """Manages ingestion and retrieval of generic governance rules and optional business brand guidelines."""
 
     def __init__(
         self,
@@ -106,7 +106,11 @@ class BrandKnowledgeStore:
         overlap: int = 40,
     ) -> int:
         """Chunk and upsert brand guideline documents with source metadata."""
-        target_docs = list(documents) if documents is not None else list(CODEUP_BRAND_DOCUMENTS)
+        target_docs = (
+            list(documents)
+            if documents is not None
+            else list(GENERIC_BRAND_GOVERNANCE_DOCUMENTS)
+        )
         chunks = chunk_brand_documents(target_docs, max_chars=max_chars, overlap=overlap)
         if not chunks:
             return 0
@@ -139,10 +143,10 @@ class BrandKnowledgeStore:
         return len(chunks)
 
     def ensure_ingested(self) -> int:
-        """Ingest default CodeUp Academy brand documents if the store is currently empty."""
+        """Ingest business-agnostic governance documents if the store is currently empty."""
         current_count = self.count_chunks()
         if current_count == 0:
-            return self.ingest_documents(CODEUP_BRAND_DOCUMENTS)
+            return self.ingest_documents(GENERIC_BRAND_GOVERNANCE_DOCUMENTS)
         return current_count
 
     def retrieve(

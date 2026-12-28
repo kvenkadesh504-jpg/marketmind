@@ -1,6 +1,6 @@
 import { useWorkflow } from '@/app/useWorkflow';
 import { Badge } from '@/components/ui';
-import { CODEUP_KPI_DEFINITIONS, formatIndianNumber } from '@/lib';
+import { DEFAULT_KPI_DEFINITIONS, formatIndianNumber } from '@/lib';
 
 export function KpiScorecardGrid() {
   const { activeRun } = useWorkflow();
@@ -24,7 +24,7 @@ export function KpiScorecardGrid() {
       <div className="w-full min-w-0 rounded-[6px] border border-deep-blue bg-deep-blue">
         {kpis.length === 0 ? (
           <div className="grid w-full min-w-0 gap-px rounded-[5px] sm:grid-cols-2 lg:grid-cols-3">
-            {CODEUP_KPI_DEFINITIONS.map((def) => (
+            {DEFAULT_KPI_DEFINITIONS.map((def) => (
               <div
                 key={def.id}
                 className="flex min-w-0 flex-col justify-between gap-3 bg-surface p-5 first:rounded-t-[5px] last:rounded-b-[5px] sm:first:rounded-tr-none sm:last:rounded-bl-none"

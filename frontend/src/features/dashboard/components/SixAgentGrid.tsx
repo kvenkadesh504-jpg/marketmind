@@ -15,6 +15,12 @@ import {
   StatusIndicator,
   type StatusState,
 } from '@/components/ui';
+import {
+  formatApprovalStatus,
+  formatBrandGuardStatus,
+  formatCampaignStatus,
+  formatWorkflowStatus,
+} from '@/lib';
 import { MARKETMIND_AGENTS, type ApprovalDecision, type WorkflowRunDetailResponse } from '@/types';
 
 function resolveTraceStatus(
@@ -36,9 +42,9 @@ function resolveTraceStatus(
     return { status: 'completed', text: 'Completed' };
   }
   if (activeRun.approval_status !== 'APPROVED') {
-    return { status: 'warning', text: `Paused (${activeRun.approval_status})` };
+    return { status: 'warning', text: 'Paused' };
   }
-  return { status: 'idle', text: 'Idle' };
+  return { status: 'idle', text: 'Pending' };
 }
 
 export function SixAgentGrid() {
@@ -103,7 +109,7 @@ export function SixAgentGrid() {
           ...resolveTraceStatus('Creative Content Agent', hasOut, activeRun),
           provenance: out?.data_label ?? 'Business Input',
           detail: hasOut
-            ? `${out?.variants?.length ?? 0} ad variants · Brand Guard ${activeRun?.brand_guard_output?.overall_status ?? 'PENDING'}`
+            ? `${out?.variants?.length ?? 0} ad variants · Brand Guard ${formatBrandGuardStatus(activeRun?.brand_guard_output?.overall_status ?? 'PENDING')}`
             : agent.domain,
         };
       }
@@ -117,7 +123,7 @@ export function SixAgentGrid() {
           detail: hasOut
             ? `${out?.simulated_rows?.length ?? 0} forecast channels · Consented form rules`
             : activeRun
-              ? `Halted at Human Approval (${activeRun.approval_status})`
+              ? `Waiting at approval (${formatApprovalStatus(activeRun.approval_status)})`
               : agent.domain,
         };
       }
@@ -145,8 +151,8 @@ export function SixAgentGrid() {
     setConfirmRejectOpen(false);
     if (updated) {
       notify({
-        title: `Approval updated: ${decision}`,
-        description: `Campaign status: ${updated.campaign_status}`,
+        title: `Approval updated: ${formatApprovalStatus(decision)}`,
+        description: `Status: ${formatCampaignStatus(updated.campaign_status)}`,
         variant:
           updated.brand_guard_output?.overall_status === 'REJECT'
             ? 'error'
@@ -158,31 +164,27 @@ export function SixAgentGrid() {
   };
 
   const brandGuardDecision = activeRun?.brand_guard_output?.overall_status ?? 'PENDING';
+  const isGuardBlocked = brandGuardDecision === 'REJECT';
 
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-text-primary">
-            Six-Agent LangGraph Orchestration
+            AI Marketing Team
           </h2>
           <p className="text-xs text-text-secondary">
-            Exactly six specialized agents. Brand Guard and Human Approval operate as separate
-            governance gates.
+            Six specialized agents collaborating with Brand Guard and Human Approval oversight.
           </p>
         </div>
         {activeRun && (
           <div className="flex flex-wrap items-center gap-2">
             <Badge
               variant={
-                brandGuardDecision === 'PASS'
-                  ? 'emerald'
-                  : brandGuardDecision === 'REJECT'
-                    ? 'danger'
-                    : 'warning'
+                brandGuardDecision === 'PASS' ? 'emerald' : isGuardBlocked ? 'danger' : 'warning'
               }
             >
-              Brand Guard: {brandGuardDecision}
+              Brand Guard: {formatBrandGuardStatus(brandGuardDecision)}
             </Badge>
             <Badge
               variant={
@@ -193,7 +195,7 @@ export function SixAgentGrid() {
                     : 'warning'
               }
             >
-              Human Approval: {activeRun.approval_status}
+              Approval: {formatApprovalStatus(activeRun.approval_status)}
             </Badge>
           </div>
         )}
@@ -211,7 +213,7 @@ export function SixAgentGrid() {
                   <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] bg-surface-elevated text-[10px] font-semibold text-text-primary">
                     0{agent.order}
                   </span>
-                  <span className="truncate">{agent.id}</span>
+                  <span>Step {agent.order}</span>
                 </span>
                 <StatusIndicator status={agent.status} label={agent.text} />
               </div>
@@ -238,18 +240,18 @@ export function SixAgentGrid() {
               <div>
                 <CardTitle className="text-sm">Human Approval Checkpoint</CardTitle>
                 <CardDescription className="text-xs">
-                  Approve to execute downstream LangGraph Campaign Execution &amp; Analytics
-                  simulation, or hold/reject to block execution.
+                  Approve to run campaign simulation and performance forecasts, or request revisions
+                  / reject.
                 </CardDescription>
               </div>
-              <Badge variant="neutral">Status: {activeRun.workflow_status}</Badge>
+              <Badge variant="neutral">{formatWorkflowStatus(activeRun.workflow_status)}</Badge>
             </div>
           </CardHeader>
           <CardContent className="flex min-w-0 flex-col gap-3 pt-3 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1">
               <Input
                 label="Reviewer note (optional)"
-                placeholder="e.g., Approved for Campaign Preview simulation"
+                placeholder="e.g., Approved for campaign simulation preview"
                 value={feedbackNote}
                 onChange={(e) => setFeedbackNote(e.target.value)}
               />
@@ -258,6 +260,12 @@ export function SixAgentGrid() {
               <Button
                 variant="primary"
                 size="sm"
+                disabled={isGuardBlocked}
+                title={
+                  isGuardBlocked
+                    ? 'Blocked by Brand Guard — resolve prohibited claims before approving.'
+                    : undefined
+                }
                 isLoading={isSubmittingApproval}
                 leftIcon={<CheckCircle2 className="h-4 w-4" />}
                 onClick={() => void handleApproval('APPROVED')}
@@ -271,7 +279,7 @@ export function SixAgentGrid() {
                 leftIcon={<RotateCcw className="h-4 w-4" />}
                 onClick={() => void handleApproval('REVISION_REQUESTED')}
               >
-                Revision
+                Request Revision
               </Button>
               <Button
                 variant="danger"
@@ -291,7 +299,7 @@ export function SixAgentGrid() {
         <Modal
           open={confirmRejectOpen}
           title="Reject Campaign Execution?"
-          description="Campaign Execution and Analytics will remain blocked and logged in the approval audit trail."
+          description="Campaign simulation and analytics will remain blocked and logged in your approval history."
           onClose={() => setConfirmRejectOpen(false)}
           footer={
             <>
@@ -310,30 +318,30 @@ export function SixAgentGrid() {
           }
         >
           <p className="text-sm text-text-secondary">
-            Run <strong className="font-mono text-text-primary">{activeRun.run_id}</strong> will be
-            marked <strong className="font-mono text-text-primary">PAUSED_REJECTED</strong>.
+            The campaign for{' '}
+            <strong className="text-text-primary">{activeRun.business_name}</strong> will be marked
+            as <strong>Blocked — Rejected</strong>.
           </p>
         </Modal>
       )}
 
-      {activeRun && brandGuardDecision === 'REJECT' && (
+      {activeRun && isGuardBlocked && (
         <div className="flex items-center gap-2 rounded-lg border border-rose/40 bg-[var(--mm-rose-soft)] px-4 py-2.5 text-xs text-[var(--mm-rose-text)]">
           <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            <strong>Brand Guard REJECT is non-overridable.</strong> Human Approval cannot release
-            this run. Downstream Campaign Execution and Analytics remain blocked until creative
-            content is corrected and revalidated.
+            <strong>Brand Guard blocked this campaign.</strong> Prohibited claims must be resolved
+            and revalidated before approval can release simulation execution.
           </span>
         </div>
       )}
 
-      {activeRun && brandGuardDecision !== 'REJECT' && activeRun.approval_status !== 'APPROVED' && (
+      {activeRun && !isGuardBlocked && activeRun.approval_status !== 'APPROVED' && (
         <div className="flex items-center gap-2 rounded-lg border border-amber/40 bg-[var(--mm-amber-soft)] px-4 py-2.5 text-xs text-[var(--mm-amber-text)]">
           <PauseCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            Downstream Campaign Execution and Analytics are paused at Human Approval (
-            <strong>{activeRun.approval_status}</strong>). Click <strong>Approve</strong> above to
-            resume LangGraph execution.
+            Simulation and performance forecasts are paused (
+            {formatApprovalStatus(activeRun.approval_status)}). Click <strong>Approve</strong> above
+            to continue.
           </span>
         </div>
       )}

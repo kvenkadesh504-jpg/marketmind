@@ -1,5 +1,6 @@
-import { Database, Lock, Plug, RefreshCw, Server, Sparkles } from 'lucide-react';
+import { ArrowLeft, Cloud, Database, Lock, Plug, RefreshCw, Server } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
@@ -36,7 +37,7 @@ export function IntegrationsPage() {
       status: health?.providers.gemini_configured ? 'active' : 'idle',
       label: health?.providers.gemini_configured ? 'Configured' : 'Offline Mode',
       detail: 'Key stored exclusively in backend/.env. Never exposed to browser or logs.',
-      icon: Sparkles,
+      icon: Cloud,
     },
     {
       name: 'Groq API (Optional Fallback)',
@@ -72,15 +73,26 @@ export function IntegrationsPage() {
         title="Integration Center"
         description="Live backend service and provider readiness flags. Credentials remain strictly server-side."
         actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            isLoading={isRefreshing}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            onClick={() => void handleRefresh()}
-          >
-            Check Status
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/">
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+              >
+                Back to Overview
+              </Button>
+            </Link>
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={isRefreshing}
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+              onClick={() => void handleRefresh()}
+            >
+              Check Status
+            </Button>
+          </div>
         }
       />
 

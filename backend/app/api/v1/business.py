@@ -1,19 +1,24 @@
-"""Sample Business Profile & six-agent registry endpoints."""
+"""Blank generic Business Profile template & six-agent registry endpoints."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.data.demo_data import (
-    CODEUP_APPROVED_CTAS,
-    CODEUP_BENCHMARK_ADS,
-    CODEUP_COMPETITOR_BASELINES,
-    CODEUP_DEFAULT_INPUT,
-    CODEUP_PERSONAS,
+from app.models.schemas import (
+    AgentMetadataItem,
+    BusinessGoalTemplate,
+    BusinessProfileDefaultResponse,
 )
-from app.models.schemas import AgentMetadataItem, BusinessProfileDefaultResponse
+from app.services.brand_guard import DEFAULT_APPROVED_CTAS
 
 router = APIRouter(prefix="/business-profile", tags=["business-profile"])
+
+DEFAULT_PROHIBITED_CLAIMS: tuple[str, ...] = (
+    "Guaranteed jobs, placements, income, or outcomes",
+    "Unverified certifications or accreditations",
+    "Invented testimonials, ratings, partnerships, or discounts",
+    "Invented statistics, unsupported superlatives, or false urgency",
+)
 
 SIX_AGENTS_METADATA: tuple[AgentMetadataItem, ...] = (
     AgentMetadataItem(
@@ -32,7 +37,7 @@ SIX_AGENTS_METADATA: tuple[AgentMetadataItem, ...] = (
         order=3,
         id="marketing_strategy_agent",
         name="Marketing Strategy Agent",
-        domain="Positioning, Channel Split & 30-Day Calendar",
+        domain="Positioning, Channel Split & Campaign Roadmap",
     ),
     AgentMetadataItem(
         order=4,
@@ -57,13 +62,15 @@ SIX_AGENTS_METADATA: tuple[AgentMetadataItem, ...] = (
 
 @router.get("/default", response_model=BusinessProfileDefaultResponse)
 def get_default_business_profile() -> BusinessProfileDefaultResponse:
-    """Return the CodeUp Academy Sample Business Profile and exact six-agent registry."""
+    """Return a blank business-agnostic template, generic CTAs, and the six-agent registry."""
     return BusinessProfileDefaultResponse(
-        data_label="Sample Business Profile",
-        default_input=CODEUP_DEFAULT_INPUT,
-        personas=list(CODEUP_PERSONAS),
-        competitors=list(CODEUP_COMPETITOR_BASELINES),
-        benchmark_ads=list(CODEUP_BENCHMARK_ADS),
-        approved_ctas=list(CODEUP_APPROVED_CTAS),
+        data_label="Unverified Baseline",
+        default_input=BusinessGoalTemplate(
+            prohibited_claims=list(DEFAULT_PROHIBITED_CLAIMS),
+        ),
+        personas=[],
+        competitors=[],
+        benchmark_ads=[],
+        approved_ctas=list(DEFAULT_APPROVED_CTAS),
         agents=list(SIX_AGENTS_METADATA),
     )

@@ -12,7 +12,10 @@ from app.services.llm_gateway import get_llm_gateway
 def run_content_agent(state: dict[str, Any]) -> dict[str, Any]:
     """Generate brand-aligned ad variants and 3 single-variable A/B pairs via RAG + LLMGateway."""
     brand_tone = str(state.get("brand_tone", "Clear, simple, encouraging, honest"))
-    product = str(state.get("product_or_offer", "Python, Java and Web Development courses"))
+    business_name = str(state.get("business_name") or "").strip()
+    target_audience = str(state.get("target_audience") or "").strip()
+    location = str(state.get("location") or "").strip()
+    product = str(state.get("product_or_offer") or "core product or offer").strip()
     customer_output = state.get("customer_output") or {}
     strategy_output = state.get("strategy_output") or {}
     persona_names = [
@@ -47,63 +50,80 @@ def run_content_agent(state: dict[str, Any]) -> dict[str, Any]:
     ]
 
     def _offline_output() -> ContentOutput:
+        offer_label = product or "your core offer"
+        business_label = business_name or "our team"
+        audience_label = target_audience or "prospective customers"
+        location_label = f" in {location}" if location else ""
         variants = [
             ContentVariant(
                 ad_id="01",
                 ad_variant="01-A",
-                angle="Python beginner",
-                target_persona="Coding beginner",
+                angle=f"{offer_label} overview",
+                target_persona=audience_label,
                 channel="Meta (Instagram & Facebook Local)",
-                headline="Start Python From Scratch",
-                body_copy="Want to learn coding? Start your journey with Python basics.",
-                cta="Explore Courses",
+                headline=f"Explore {offer_label}",
+                body_copy=(
+                    f"Discover how {business_label} helps {audience_label}{location_label} "
+                    f"with {offer_label}."
+                ),
+                cta="Learn More",
                 ab_pair_id="AB-01",
                 changed_variable="cta",
             ),
             ContentVariant(
                 ad_id="01",
                 ad_variant="01-B",
-                angle="Python beginner",
-                target_persona="Coding beginner",
+                angle=f"{offer_label} overview",
+                target_persona=audience_label,
                 channel="Meta (Instagram & Facebook Local)",
-                headline="Start Python From Scratch",
-                body_copy="Want to learn coding? Start your journey with Python basics.",
-                cta="Register for a Free Introductory Session",
+                headline=f"Explore {offer_label}",
+                body_copy=(
+                    f"Discover how {business_label} helps {audience_label}{location_label} "
+                    f"with {offer_label}."
+                ),
+                cta="Get Started",
                 ab_pair_id="AB-01",
                 changed_variable="cta",
             ),
             ContentVariant(
                 ad_id="05",
                 ad_variant="05-A",
-                angle="Java basics",
-                target_persona="Fresh graduate",
+                angle=f"{offer_label} intent",
+                target_persona=audience_label,
                 channel="Google Search (Local Intent)",
-                headline="Learn Java Step by Step",
-                body_copy="Java feels difficult at first? Learn the fundamentals step by step.",
-                cta="Explore Java",
+                headline=f"{offer_label} — {business_label}",
+                body_copy=(
+                    f"Clear, practical details on {offer_label} tailored for {audience_label}{location_label}."
+                ),
+                cta="Enquire Now",
                 ab_pair_id="AB-02",
                 changed_variable="headline",
             ),
             ContentVariant(
                 ad_id="05",
                 ad_variant="05-B",
-                angle="Java basics",
-                target_persona="Fresh graduate",
+                angle=f"{offer_label} intent",
+                target_persona=audience_label,
                 channel="Google Search (Local Intent)",
-                headline="Build Strong Java Foundations",
-                body_copy="Java feels difficult at first? Learn the fundamentals step by step.",
-                cta="Explore Java",
+                headline=f"Plan Your Next Step With {business_label}",
+                body_copy=(
+                    f"Clear, practical details on {offer_label} tailored for {audience_label}{location_label}."
+                ),
+                cta="Enquire Now",
                 ab_pair_id="AB-02",
                 changed_variable="headline",
             ),
             ContentVariant(
                 ad_id="09",
                 ad_variant="09-A",
-                angle="Beginner reassurance",
-                target_persona="College student",
-                channel="Campus Community & Consented Email",
-                headline="Start Coding One Step at a Time",
-                body_copy="New to programming? Begin with the fundamentals—one concept at a time.",
+                angle="Community & consented email",
+                target_persona=audience_label,
+                channel="Organic Community & Consented Email",
+                headline=f"Get Started With {offer_label}",
+                body_copy=(
+                    f"Looking for straightforward information on {offer_label}? "
+                    f"Reach out to {business_label} when you are ready."
+                ),
                 cta="Start Today",
                 ab_pair_id="AB-03",
                 changed_variable="headline",
@@ -111,11 +131,14 @@ def run_content_agent(state: dict[str, Any]) -> dict[str, Any]:
             ContentVariant(
                 ad_id="09",
                 ad_variant="09-B",
-                angle="Beginner reassurance",
-                target_persona="College student",
-                channel="Campus Community & Consented Email",
-                headline="Build Your First Coding Project",
-                body_copy="New to programming? Begin with the fundamentals—one concept at a time.",
+                angle="Community & consented email",
+                target_persona=audience_label,
+                channel="Organic Community & Consented Email",
+                headline=f"Learn What {business_label} Offers",
+                body_copy=(
+                    f"Looking for straightforward information on {offer_label}? "
+                    f"Reach out to {business_label} when you are ready."
+                ),
                 cta="Start Today",
                 ab_pair_id="AB-03",
                 changed_variable="headline",
@@ -123,12 +146,12 @@ def run_content_agent(state: dict[str, Any]) -> dict[str, Any]:
         ]
 
         return ContentOutput(
-            data_label="Sample Business Profile",
+            data_label="Unverified Baseline",
             brand_tone_applied=brand_tone,
             variants=variants,
             ab_test_rule_note=(
-                "Sample Business Profile: Three single-variable A/B pairs (AB-01 CTA, AB-02 headline, AB-03 headline) "
-                "each change one variable only with identical audience and offer."
+                "Three single-variable A/B pairs (AB-01 CTA, AB-02 headline, AB-03 headline) "
+                "each change one variable only with identical audience, channel, and offer."
             ),
             retrieved_sources=retrieved_sources,
         )
@@ -136,8 +159,9 @@ def run_content_agent(state: dict[str, Any]) -> dict[str, Any]:
     result = get_llm_gateway().generate_structured(
         system_instruction=(
             "You are the Creative Content Agent for MarketMind AI. Generate at least 3 single-variable "
-            "A/B pairs using only approved CTAs and beginner-friendly claims (no job/salary/placement guarantees). "
-            "Keep data_label='Sample Business Profile'."
+            "A/B pairs tailored to the user's business offer, target personas, planned channels, and brand tone, "
+            "using only approved CTAs and substantiated claims (no job, salary, or placement guarantees). "
+            "Use data_label='Unverified Baseline' for draft generated copy pending human approval."
         ),
         prompt=f"Brand tone: {brand_tone}\nOffer: {product}{upstream_context}",
         schema=ContentOutput,

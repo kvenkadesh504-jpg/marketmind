@@ -1,44 +1,91 @@
-"""Enterprise Streamlit UI components for MarketMind AI Command Center."""
+"""Enterprise Streamlit UI components for MarketMind AI (Terracotta + Ink)."""
 
 from __future__ import annotations
 
 from datetime import datetime
-import sys
-from pathlib import Path
-from typing import Any
-
-BACKEND_DIR = Path(__file__).resolve().parent.parent.parent / "backend"
-if str(BACKEND_DIR) not in sys.path:
-    sys.path.insert(0, str(BACKEND_DIR))
+from typing import Any, Callable
 
 import pandas as pd
 import streamlit as st
-
-from app.data import CODEUP_DEFAULT_INPUT
 
 _PROVENANCE_DISPLAY_MAP: dict[str, str] = {
     "SIMULATED": "Forecast / Estimated Results",
     "REAL": "Verified Actuals",
 }
 
-_CAMPAIGN_STATUS_DISPLAY_MAP: dict[str, str] = {
+_WORKFLOW_STATUS_LABELS: dict[str, str] = {
+    "COMPLETED": "Completed",
+    "AWAITING_HUMAN_APPROVAL": "Awaiting approval",
+    "PAUSED_REJECTED": "Blocked",
+    "FAILED": "Failed",
+    "RUNNING": "Running",
+    "IDLE": "Ready",
+}
+
+_APPROVAL_STATUS_LABELS: dict[str, str] = {
+    "APPROVED": "Approved",
+    "PENDING": "Pending review",
+    "REVISION_REQUESTED": "Revision requested",
+    "REJECTED": "Rejected",
+    "IDLE": "Ready",
+}
+
+_GUARD_STATUS_LABELS: dict[str, str] = {
+    "PASS": "Passed",
+    "REVIEW": "Needs review",
+    "REJECT": "Blocked",
+    "PENDING": "Pending",
+    "IDLE": "Ready",
+}
+
+_CAMPAIGN_STATUS_LABELS: dict[str, str] = {
     "SIMULATED_COMPLETED": "Campaign Preview Ready",
+    "ACTIVE_SIMULATED": "Preview Active",
+    "PAUSED_PENDING": "Paused — awaiting approval",
+    "PAUSED_REJECTED": "Blocked — rejected",
+    "PAUSED_REVISION": "Paused — revision requested",
+    "NOT_STARTED": "Not started",
 }
 
 
-def _status_badge(status: str) -> tuple[str, str]:
+def format_workflow_status(status: str) -> str:
+    return _WORKFLOW_STATUS_LABELS.get(status.upper(), status.replace("_", " ").title())
+
+
+def format_approval_status(status: str) -> str:
+    return _APPROVAL_STATUS_LABELS.get(status.upper(), status.replace("_", " ").title())
+
+
+def format_guard_status(status: str) -> str:
+    return _GUARD_STATUS_LABELS.get(status.upper(), status.replace("_", " ").title())
+
+
+def format_campaign_status(status: str) -> str:
+    return _CAMPAIGN_STATUS_LABELS.get(status.upper(), status.replace("_", " ").title())
+
+
+def _status_badge(status: str) -> tuple[str, str, str]:
+    """Return (label, color, material_icon) for a status value."""
     normalized = status.upper()
     if normalized in {"COMPLETED", "PASS", "APPROVED", "SIMULATED_COMPLETED"}:
-        return _CAMPAIGN_STATUS_DISPLAY_MAP.get(normalized, status), "green"
+        return format_campaign_status(normalized) if normalized == "SIMULATED_COMPLETED" else format_workflow_status(normalized) if normalized == "COMPLETED" else format_guard_status(normalized) if normalized == "PASS" else format_approval_status(normalized), "green", ":material/check_circle:"
     if normalized in {"AWAITING_HUMAN_APPROVAL", "PENDING", "REVIEW", "REVISION_REQUESTED"} or normalized.startswith("PAUSED"):
-        return status, "orange"
-    if normalized in {"FAILED", "REJECT", "REJECTED", "ERROR"}:
-        return status, "red"
-    return status, "gray"
+        if normalized in _APPROVAL_STATUS_LABELS:
+            return _APPROVAL_STATUS_LABELS[normalized], "orange", ":material/pause_circle:"
+        if normalized in _GUARD_STATUS_LABELS:
+            return _GUARD_STATUS_LABELS[normalized], "orange", ":material/warning:"
+        return format_workflow_status(normalized), "orange", ":material/schedule:"
+    if normalized in {"FAILED", "REJECT", "REJECTED", "ERROR", "PAUSED_REJECTED"}:
+        if normalized == "REJECT":
+            return "Blocked", "red", ":material/block:"
+        if normalized == "REJECTED":
+            return "Rejected", "red", ":material/cancel:"
+        return format_workflow_status(normalized), "red", ":material/error:"
+    return "Ready", "gray", ":material/radio_button_unchecked:"
 
 
 def _format_provenance_table(rows: list[dict[str, Any]]) -> pd.DataFrame:
-    """Format internal data_status values into customer-facing provenance labels for display."""
+    """Map internal status keys into business-friendly column names and labels."""
     df = pd.DataFrame(rows).copy()
     if "data_status" in df.columns:
         df["data_status"] = (
@@ -46,62 +93,187 @@ def _format_provenance_table(rows: list[dict[str, Any]]) -> pd.DataFrame:
             .astype(str)
             .map(lambda v: _PROVENANCE_DISPLAY_MAP.get(v, v))
         )
-        df = df.rename(columns={"data_status": "Data Classification"})
+        df = df.rename(columns={"data_status": "Data classification"})
     return df
 
 
+def _build_report_markdown(state: dict[str, Any]) -> str:
+    report = state.get("final_report") or {}
+    recs = report.get("recommendations") or []
+    rec_lines = "\n".join(f"{idx}. {rec}" for idx, rec in enumerate(recs, start=1)) or "No recommendations recorded."
+    kpis = report.get("kpis") or []
+    kpi_lines = "\n".join(
+        f"- **{k.get('kpi_name', 'KPI')}:** {k.get('value_display', '—')} (Target: {k.get('target_display', '—')})"
+        for k in kpis
+    ) or "- Awaiting approved campaign preview execution."
+    return "\n".join(
+        [
+            f"# {report.get('business_name', 'Business')} — Campaign Intelligence Report",
+            "",
+            f"- **Location:** {report.get('location', '—')}",
+            f"- **Duration:** {report.get('campaign_duration_days', 30)} days",
+            f"- **Proposed budget:** ₹{float(report.get('total_budget', 0)):,.0f}",
+            f"- **Workflow status:** {format_workflow_status(str(report.get('workflow_status', 'IDLE')))}",
+            f"- **Brand Guard:** {format_guard_status(str(report.get('brand_guard_status', 'PENDING')))}",
+            f"- **Approval:** {format_approval_status(str(report.get('approval_status', 'PENDING')))}",
+            f"- **Data classification:** Forecast / Estimated Results",
+            "",
+            "## Executive summary",
+            str(report.get("executive_summary", "")),
+            "",
+            "## KPI summary",
+            kpi_lines,
+            "",
+            "## Recommendations",
+            rec_lines,
+            "",
+            "## Disclosure",
+            str(report.get("disclaimer", "")),
+            "",
+        ]
+    )
+
+
 def render_data_separation_banner(state: dict[str, Any] | None) -> None:
-    """Clearly distinguish Sample Business Profile, Forecast / Estimated Results, and Verified Actuals."""
+    """Display concise provenance classification separating input, forecast, and verified actuals."""
     with st.container(border=True):
         with st.container(horizontal=True, vertical_alignment="center"):
             st.badge(
-                "Sample Business Profile: Brief, Research, Strategy, Content",
+                "Sample Business Profile",
                 icon=":material/business_center:",
                 color="violet",
             )
             st.badge(
-                "Forecast / Estimated Results: Campaign Preview & KPI Projections",
+                "Forecast / Estimated Results",
                 icon=":material/analytics:",
                 color="blue",
             )
             st.badge(
-                "Verified Actuals: 0 live campaigns / 0 automated emails sent",
+                "Verified Actuals: 0 live campaigns",
                 icon=":material/verified:",
                 color="green",
             )
         if state:
             st.caption(
-                f"Active Run `{state.get('run_id', '—')}` · Workflow `{state.get('workflow_status', 'IDLE')}` · "
-                f"Human Approval `{state.get('approval_status', 'PENDING')}` · "
-                "Modeled forecasts are strictly isolated from verified live campaign performance."
+                f"**{state.get('business_name', 'Active business')}** · "
+                f"{state.get('location', '')} · "
+                "Modeled estimates are kept strictly separate from live campaign results. "
+                "No real ad spend or outbound emails occur."
             )
         else:
             st.caption(
-                "Enter your business details to launch a Campaign Preview workflow. "
-                "Verified live campaign spend and external ad publishing are disabled."
+                "Enter your business profile above to generate research, strategy, creative drafts, "
+                "and Forecast / Estimated Results. Live ad publishing is disabled."
             )
 
 
 def render_demo_banner(state: dict[str, Any]) -> None:
-    """Display top-level workflow status summary and data provenance separation banner."""
+    """Display top-level executive campaign status strip and provenance classification."""
     render_data_separation_banner(state)
 
-    brand_guard_status = (state.get("brand_guard_output") or {}).get("overall_status", "PENDING")
+    brand_guard_status = str((state.get("brand_guard_output") or {}).get("overall_status", "PENDING"))
     raw_campaign_status = str(state.get("campaign_status", "NOT_STARTED"))
-    display_campaign_status = _CAMPAIGN_STATUS_DISPLAY_MAP.get(raw_campaign_status, raw_campaign_status)
 
-    with st.container(horizontal=True):
-        st.metric("Workflow status", str(state.get("workflow_status", "IDLE")), border=True)
-        st.metric("Brand Guard", str(brand_guard_status), border=True)
-        st.metric("Human approval", str(state.get("approval_status", "PENDING")), border=True)
-        st.metric("Campaign Preview status", display_campaign_status, border=True)
+    with st.grid(4, gap="small"):
+        st.metric(
+            "Workflow status",
+            format_workflow_status(str(state.get("workflow_status", "IDLE"))),
+            border=True,
+            height="stretch",
+        )
+        st.metric(
+            "Brand Guard",
+            format_guard_status(brand_guard_status),
+            border=True,
+            height="stretch",
+        )
+        st.metric(
+            "Approval gate",
+            format_approval_status(str(state.get("approval_status", "PENDING"))),
+            border=True,
+            height="stretch",
+        )
+        st.metric(
+            "Campaign status",
+            format_campaign_status(raw_campaign_status),
+            border=True,
+            height="stretch",
+        )
+
+
+def render_approval_controls(
+    state: dict[str, Any],
+    on_decision: Callable[[str, str, str], None],
+    *,
+    key_prefix: str = "main",
+) -> None:
+    """Render an interactive Human Approval Checkpoint wired directly to the backend supervisor."""
+    run_id = str(state.get("run_id") or "")
+    if not run_id:
+        return
+
+    approval_status = str(state.get("approval_status", "PENDING"))
+    guard_status = str((state.get("brand_guard_output") or {}).get("overall_status", "PENDING"))
+    is_guard_blocked = guard_status == "REJECT"
+
+    with st.card(
+        "Human approval checkpoint",
+        icon=":material/how_to_reg:",
+        caption="Approve to unlock campaign forecast simulation, or hold/reject execution.",
+        border=True,
+    ):
+        if is_guard_blocked:
+            st.error(
+                "Brand Guard blocked this campaign due to prohibited claims. "
+                "Update the creative brief and re-run validation before approval can release execution.",
+                icon=":material/block:",
+                title="Blocked by Brand Guard",
+            )
+        elif approval_status != "APPROVED":
+            st.warning(
+                "Campaign preview simulation and performance forecasts are paused pending your decision.",
+                icon=":material/pause_circle:",
+                title=f"Current decision: {format_approval_status(approval_status)}",
+            )
+        else:
+            st.success(
+                "Approved for Forecast / Estimated Results simulation. Zero live ad spend occurs.",
+                icon=":material/check_circle:",
+            )
+
+        with st.container(horizontal=True, vertical_alignment="bottom"):
+            note = st.text_input(
+                "Reviewer note (optional)",
+                placeholder="Add a brief approval or revision note",
+                key=f"{key_prefix}_approval_note",
+            )
+            if st.button(
+                "Approve",
+                type="primary",
+                icon=":material/check_circle:",
+                disabled=is_guard_blocked,
+                key=f"{key_prefix}_approve_btn",
+            ):
+                on_decision(run_id, "APPROVED", note)
+            if st.button(
+                "Request revision",
+                icon=":material/edit_note:",
+                key=f"{key_prefix}_revision_btn",
+            ):
+                on_decision(run_id, "REVISION_REQUESTED", note)
+            if st.button(
+                "Reject",
+                icon=":material/cancel:",
+                key=f"{key_prefix}_reject_btn",
+            ):
+                on_decision(run_id, "REJECTED", note)
 
 
 def render_six_agent_cards(state: dict[str, Any]) -> None:
-    """Render exactly six specialized agent cards reflecting actual LangGraph state."""
-    st.subheader("Six-agent orchestration status", icon=":material/smart_toy:")
+    """Render AI workflow progress bar plus the six specialized agent cards."""
+    st.subheader("AI workflow progress", icon=":material/account_tree:")
     st.caption(
-        "Exactly six logical AI agents execute in sequence. Brand Guard and Human Approval are workflow governance gates."
+        "Six specialized agents run in sequence, governed by Brand Guard and Human Approval."
     )
 
     trace_map = {
@@ -131,97 +303,103 @@ def render_six_agent_cards(state: dict[str, Any]) -> None:
     agents_meta = [
         {
             "order": "01",
-            "name": "Market Research Agent",
+            "name": "Market Research",
             "icon": ":material/travel_explore:",
             "status": _resolve_agent_status("Market Research Agent", bool(research)),
             "label": str(research.get("data_label", "Sample Business Profile")),
             "detail": (
                 f"{len(research.get('competitors', []))} competitor baselines · "
-                f"{len(research.get('candidate_search_terms', []))} local search terms"
+                f"{len(research.get('candidate_search_terms', []))} search terms"
                 if research
-                else "Awaiting Campaign Preview run"
+                else "Market scope & demand research"
             ),
         },
         {
             "order": "02",
-            "name": "Customer Intelligence Agent",
+            "name": "Customer Intelligence",
             "icon": ":material/groups:",
             "status": _resolve_agent_status("Customer Intelligence Agent", bool(customer)),
             "label": str(customer.get("data_label", "Sample Business Profile")),
             "detail": (
-                f"{len(customer.get('personas', []))} persona hypotheses · "
-                f"{len(customer.get('objections', []))} learner barriers"
+                f"{len(customer.get('personas', []))} audience personas · "
+                f"{len(customer.get('objections', []))} objections"
                 if customer
-                else "Awaiting Campaign Preview run"
+                else "Audience segments & messaging"
             ),
         },
         {
             "order": "03",
-            "name": "Marketing Strategy Agent",
+            "name": "Marketing Strategy",
             "icon": ":material/strategy:",
             "status": _resolve_agent_status("Marketing Strategy Agent", bool(strategy)),
             "label": str(strategy.get("data_label", "Sample Business Profile")),
             "detail": (
                 f"{len(strategy.get('channel_split', []))} channels · "
-                f"{len(strategy.get('calendar_phases', []))} calendar phases"
+                f"{len(strategy.get('calendar_phases', []))} campaign phases"
                 if strategy
-                else "Awaiting Campaign Preview run"
+                else "Budget allocation & roadmap"
             ),
         },
         {
             "order": "04",
-            "name": "Creative Content Agent",
+            "name": "Creative Content",
             "icon": ":material/edit_note:",
             "status": _resolve_agent_status("Creative Content Agent", bool(content)),
             "label": str(content.get("data_label", "Sample Business Profile")),
             "detail": (
                 f"{len(content.get('variants', []))} ad variants · "
-                f"Brand Guard: {brand_guard.get('overall_status', 'PENDING')}"
+                f"Guard: {format_guard_status(str(brand_guard.get('overall_status', 'PENDING')))}"
                 if content
-                else "Awaiting Campaign Preview run"
+                else "Ad copy & A/B test variants"
             ),
         },
         {
             "order": "05",
-            "name": "Campaign Execution Agent",
+            "name": "Campaign Execution",
             "icon": ":material/rocket_launch:",
             "status": _resolve_agent_status(
                 "Campaign Execution Agent",
                 bool(execution),
-                paused_label=f"PAUSED ({state.get('approval_status', 'PENDING')})",
+                paused_label=f"PAUSED_{state.get('approval_status', 'PENDING')}",
             ),
             "label": str(execution.get("data_label", "Forecast / Estimated Results")),
             "detail": (
-                f"{len(execution.get('simulated_rows', []))} forecasted channels · Consented form rules"
+                f"{len(execution.get('simulated_rows', []))} forecast channels · Consent rules ready"
                 if execution
                 else (
-                    f"Halted at Human Approval ({state.get('approval_status', 'PENDING')})"
+                    f"Awaiting approval ({format_approval_status(str(state.get('approval_status', 'PENDING')))})"
                     if has_any_run
-                    else "Awaiting Campaign Preview run"
+                    else "Preview forecast & form rules"
                 )
             ),
         },
         {
             "order": "06",
-            "name": "Analytics & Optimization Agent",
+            "name": "Analytics & Optimization",
             "icon": ":material/monitoring:",
             "status": _resolve_agent_status(
                 "Analytics & Optimization Agent",
                 bool(analytics),
-                paused_label="SKIPPED (Approval Required)",
+                paused_label="PAUSED_PENDING",
             ),
             "label": str(analytics.get("data_label", "Forecast / Estimated Results")),
             "detail": (
-                f"{len(analytics.get('kpis', []))} KPI formulas computed · Strategy feedback ready"
+                f"{len(analytics.get('kpis', []))} KPI metrics · Optimization ready"
                 if analytics
-                else "Awaiting approved Campaign Preview output"
+                else "KPI formulas & feedback loop"
             ),
         },
     ]
 
+    completed_count = sum(1 for item in agents_meta if str(item["status"]).upper() == "COMPLETED")
+    st.progress(
+        completed_count / 6.0,
+        text=f"{completed_count} of 6 marketing stages completed",
+    )
+
     with st.grid(3, gap="medium"):
         for item in agents_meta:
-            badge_text, badge_color = _status_badge(str(item["status"]))
+            badge_text, badge_color, badge_icon = _status_badge(str(item["status"]))
             with st.card(
                 f"{item['order']} · {item['name']}",
                 icon=str(item["icon"]),
@@ -229,21 +407,21 @@ def render_six_agent_cards(state: dict[str, Any]) -> None:
                 border=True,
                 height="stretch",
             ):
-                st.badge(badge_text, color=badge_color)
-                st.write(item["detail"])
+                st.badge(badge_text, icon=badge_icon, color=badge_color)
+                st.caption(str(item["detail"]))
 
     with st.container(horizontal=True, vertical_alignment="center"):
         bg_status = str(brand_guard.get("overall_status", "IDLE" if not has_any_run else "PENDING"))
-        _, bg_color = _status_badge(bg_status)
-        st.badge(f"Brand Guard Gate: {bg_status}", icon=":material/verified_user:", color=bg_color)
+        bg_text, bg_color, bg_icon = _status_badge(bg_status)
+        st.badge(f"Brand Guard: {bg_text}", icon=bg_icon, color=bg_color)
 
         ap_status = str(state.get("approval_status", "IDLE" if not has_any_run else "PENDING"))
-        _, ap_color = _status_badge(ap_status)
-        st.badge(f"Human Approval Checkpoint: {ap_status}", icon=":material/how_to_reg:", color=ap_color)
+        ap_text, ap_color, ap_icon = _status_badge(ap_status)
+        st.badge(f"Human approval: {ap_text}", icon=ap_icon, color=ap_color)
 
 
 def render_kpi_cards(state: dict[str, Any]) -> None:
-    """Display KPI cards for Registrations, CTR, Conversion Rate, CPL, and ROAS."""
+    """Display KPI cards for Projected Registrations, CTR, Conversion Rate, CPL, and ROAS."""
     analytics = state.get("analytics_output") or {}
     kpis = analytics.get("kpis") or []
     duration = int(state.get("campaign_duration_days", 30))
@@ -253,30 +431,29 @@ def render_kpi_cards(state: dict[str, Any]) -> None:
 
     if not kpis:
         st.caption(
-            "Forecast / Estimated Results KPIs compute after Human Approval (`APPROVED`) and Campaign Preview execution. "
-            "Target definitions from Sample Business Profile:"
+            "Forecast / Estimated Results KPIs appear once the campaign is approved for preview execution."
         )
         placeholder_kpis = [
-            ("Projected Registrations", "Awaiting run", f"Target: {target_regs} in {duration}d", "Completed forms, one per email"),
-            ("CTR", "Awaiting run", "Target: 3.00%", "Ad clicks ÷ impressions × 100"),
-            ("Conversion Rate", "Awaiting run", "Target: 5.00%", "Registrations ÷ visitors × 100"),
-            ("Cost per Registration (CPL)", "Awaiting run", "Target: ₹50.00", "Campaign spend ÷ registrations"),
-            ("ROAS", "Not set", "Not set until revenue data exists", "Attributed revenue ÷ ad spend"),
+            ("Projected Registrations", "Pending", f"Target: {target_regs:,} in {duration}d", "Completed forms per unique email"),
+            ("CTR", "Pending", "Benchmark after run", "Clicks ÷ impressions × 100"),
+            ("Conversion Rate", "Pending", "Benchmark after run", "Conversions ÷ visitors × 100"),
+            ("Cost per Registration (CPL)", "Pending", "Derived from budget", "Spend ÷ conversions"),
+            ("ROAS", "Not set", "Requires revenue data", "Attributed revenue ÷ spend"),
         ]
-        with st.grid("auto", min_column_width=210, gap="medium"):
+        with st.grid("auto", min_column_width=195, gap="small"):
             for name, val, target, formula in placeholder_kpis:
-                with st.card(name, caption="Target Definition", border=True, height="stretch"):
-                    st.metric(name, val, border=False)
-                    st.caption(f"{target} · `{formula}`")
+                with st.card(name, caption=target, border=True, height="stretch"):
+                    st.metric(name, val, label_visibility="collapsed", border=False)
+                    st.caption(formula)
         return
 
     st.caption(
-        f"Reporting period: **{analytics.get('reporting_period', f'Forecast Period (Day 1–{duration})')}** · "
-        f"Classification: **Forecast / Estimated Results** · "
-        f"Verified Actual Records: `{analytics.get('actual_rows_count', 0)}`"
+        f"**{analytics.get('reporting_period', f'Forecast Period (Day 1–{duration})')}** · "
+        "Forecast / Estimated Results · "
+        f"Verified live records: {analytics.get('actual_rows_count', 0)}"
     )
 
-    with st.grid("auto", min_column_width=210, gap="medium"):
+    with st.grid("auto", min_column_width=195, gap="small"):
         for item in kpis:
             raw_kpi_name = str(item.get("kpi_name", "KPI"))
             display_kpi_name = (
@@ -287,16 +464,24 @@ def render_kpi_cards(state: dict[str, Any]) -> None:
             formula = str(item.get("formula", ""))
             num = item.get("numerator")
             den = item.get("denominator")
-            period = str(item.get("reporting_period", ""))
             provenance_label = _PROVENANCE_DISPLAY_MAP.get(
                 str(item.get("data_status", "SIMULATED")),
                 "Forecast / Estimated Results",
             )
 
-            short_value = "Not set" if raw_kpi_name == "ROAS" and item.get("numeric_value") is None else val_display
+            short_value = (
+                "Not set"
+                if raw_kpi_name == "ROAS" and item.get("numeric_value") is None
+                else val_display
+            )
+            basis = (
+                f"{num:,.0f} / {den:,.0f}"
+                if num is not None and den is not None
+                else f"Count {num:,.0f}" if num is not None else "Awaiting revenue data"
+            )
             with st.card(
                 display_kpi_name,
-                caption=f"{provenance_label} · {period}",
+                caption=f"{provenance_label} · Goal: {target_display}",
                 help=f"Formula: {formula}",
                 border=True,
                 height="stretch",
@@ -304,19 +489,14 @@ def render_kpi_cards(state: dict[str, Any]) -> None:
                 st.metric(
                     label=display_kpi_name,
                     value=short_value,
+                    label_visibility="collapsed",
                     border=False,
                 )
-                if num is not None and den is not None:
-                    st.caption(f"Numerator: `{num:,.0f}` · Denominator: `{den:,.0f}`")
-                elif num is not None:
-                    st.caption(f"Count: `{num:,.0f}`")
-                else:
-                    st.caption("Not set until verified revenue data exists")
-                st.caption(f"Target: `{target_display}` · `{formula}`")
+                st.caption(f"{basis} · {formula}")
 
 
 def render_budget_and_performance_charts(state: dict[str, Any]) -> None:
-    """Render Plotly visualizations for Sample Business Profile budget split and Forecast channel metrics."""
+    """Render Terracotta + Ink Plotly charts for budget split and forecast channel metrics."""
     import plotly.graph_objects as go
 
     strategy = state.get("strategy_output") or {}
@@ -327,17 +507,15 @@ def render_budget_and_performance_charts(state: dict[str, Any]) -> None:
     if not channel_split and not sim_rows:
         return
 
-    st.subheader(
-        "Budget allocation (Sample Business Profile) & Projected Registrations (Forecast / Estimated Results)",
-        icon=":material/bar_chart:",
-    )
+    st.subheader("Budget & channel projections", icon=":material/bar_chart:")
     col_budget, col_sim = st.columns(2)
 
     with col_budget.card(
-        "Proposed campaign budget split",
+        "Budget allocation by channel",
         icon=":material/pie_chart:",
-        caption="Sample Business Profile · Strategy Agent allocation",
+        caption="Proposed INR split from Marketing Strategy",
         border=True,
+        height="stretch",
     ):
         if channel_split:
             split_df = pd.DataFrame(channel_split)
@@ -352,33 +530,38 @@ def render_budget_and_performance_charts(state: dict[str, Any]) -> None:
                             for b, p in zip(split_df["budget_inr"], split_df["share_pct"])
                         ],
                         textposition="auto",
-                        marker_color=["#B65338", "#D98B68", "#202124"][: len(split_df)],
+                        marker_color=["#B65338", "#D98B68", "#202124", "#77716A"][
+                            : len(split_df)
+                        ],
+                        hovertemplate="%{y}<br>₹%{x:,.0f}<extra></extra>",
                     )
                 ]
             )
             fig_budget.update_layout(
                 height=290,
-                xaxis_title="Proposed Budget (₹)",
+                xaxis_title="Proposed budget (₹)",
                 yaxis_title="",
                 paper_bgcolor="#FCF9F4",
-                plot_bgcolor="#F5F0E7",
+                plot_bgcolor="#FCF9F4",
                 font=dict(color="#202124", family="Plus Jakarta Sans, sans-serif", size=12),
-                margin=dict(l=16, r=20, t=20, b=32),
-                yaxis=dict(autorange="reversed"),
+                xaxis=dict(gridcolor="#E6DED1", zeroline=False),
+                yaxis=dict(autorange="reversed", showgrid=False),
+                margin=dict(l=12, r=18, t=12, b=36),
             )
             st.plotly_chart(
                 fig_budget,
                 width="stretch",
-                alt="Horizontal bar chart showing proposed budget split across Meta, Google Search, and Campus Community",
+                alt="Horizontal bar chart comparing proposed budget allocation across marketing channels",
             )
         else:
-            st.caption("No strategy budget allocation available yet.")
+            st.caption("No channel budget allocation available yet.")
 
     with col_sim.card(
-        "Projected Registrations & leads by channel",
+        "Projected conversions & leads",
         icon=":material/analytics:",
-        caption="Forecast / Estimated Results · Modeled estimates, not live results",
+        caption="Forecast / Estimated Results — modeled estimates only",
         border=True,
+        height="stretch",
     ):
         if sim_rows:
             sim_df = pd.DataFrame(sim_rows)
@@ -389,51 +572,59 @@ def render_budget_and_performance_charts(state: dict[str, Any]) -> None:
                         x=sim_df["channel"].tolist(),
                         y=sim_df["registrations"].tolist(),
                         marker_color="#D98B68",
+                        hovertemplate="%{x}<br>Projected Registrations: %{y:,.0f}<extra></extra>",
                     ),
                     go.Bar(
-                        name="Estimated Leads (Enquiries)",
+                        name="Estimated Leads",
                         x=sim_df["channel"].tolist(),
                         y=sim_df["leads"].tolist(),
                         marker_color="#B65338",
+                        hovertemplate="%{x}<br>Estimated Leads: %{y:,.0f}<extra></extra>",
                     ),
                 ]
             )
             fig_sim.update_layout(
                 barmode="group",
                 height=290,
-                xaxis_title="Channel",
-                yaxis_title="Count (Forecast / Estimated Results)",
+                xaxis_title="",
+                yaxis_title="Estimated count",
                 paper_bgcolor="#FCF9F4",
-                plot_bgcolor="#F5F0E7",
+                plot_bgcolor="#FCF9F4",
                 font=dict(color="#202124", family="Plus Jakarta Sans, sans-serif", size=12),
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-                margin=dict(l=16, r=16, t=36, b=32),
+                xaxis=dict(showgrid=False),
+                yaxis=dict(gridcolor="#E6DED1", zeroline=False),
+                legend=dict(
+                    orientation="h",
+                    yanchor="bottom",
+                    y=1.02,
+                    xanchor="right",
+                    x=1,
+                    font=dict(size=11),
+                ),
+                margin=dict(l=12, r=12, t=34, b=36),
             )
             st.plotly_chart(
                 fig_sim,
                 width="stretch",
-                alt="Grouped bar chart comparing Projected Registrations and estimated leads by channel",
+                alt="Grouped bar chart comparing projected registrations and estimated leads by channel",
             )
         else:
             st.info(
-                "Forecast / Estimated Results are unavailable while Human Approval is not `APPROVED`.",
+                "Projected metrics will appear once the campaign is approved for preview execution.",
                 icon=":material/pause_circle:",
             )
 
 
 def render_execution_timeline(state: dict[str, Any]) -> None:
-    """Render actual LangGraph workflow execution timeline from state['execution_trace']."""
+    """Render technical execution timeline tucked cleanly inside a collapsible expander."""
     trace = state.get("execution_trace") or []
     errors = state.get("errors") or []
-
-    st.subheader("Workflow execution timeline", icon=":material/timeline:")
 
     if errors:
         for err in errors:
             st.error(err, icon=":material/error:", title="Workflow execution error")
 
     if not trace:
-        st.caption("No LangGraph execution trace recorded yet.")
         return
 
     parsed_rows: list[dict[str, Any]] = []
@@ -448,7 +639,7 @@ def render_execution_timeline(state: dict[str, Any]) -> None:
                 first_dt = current_dt
             delta_ms = int((current_dt - first_dt).total_seconds() * 1000)
             elapsed_ms = f"+{delta_ms} ms"
-            formatted_ts = current_dt.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3] + " UTC"
+            formatted_ts = current_dt.strftime("%Y-%m-%d %H:%M:%S UTC")
         except ValueError:
             pass
 
@@ -456,27 +647,26 @@ def render_execution_timeline(state: dict[str, Any]) -> None:
             {
                 "Step": idx,
                 "Stage": str(entry.get("stage", "")),
-                "Status": str(entry.get("status", "")),
-                "Offset": elapsed_ms,
+                "Status": format_workflow_status(str(entry.get("status", ""))),
+                "Elapsed": elapsed_ms,
                 "Timestamp": formatted_ts,
             }
         )
 
-    with st.card(
-        f"Actual LangGraph state transitions ({len(parsed_rows)} stages executed)",
-        icon=":material/account_tree:",
-        border=True,
+    with st.expander(
+        f"Technical execution log ({len(parsed_rows)} stages recorded)",
+        icon=":material/history:",
     ):
         with st.container(horizontal=True):
             for row in parsed_rows:
-                _, color = _status_badge(str(row["Status"]))
-                st.badge(f"{row['Step']}. {row['Stage']}", color=color)
+                _, color, icon = _status_badge(str(row["Status"]))
+                st.badge(f"{row['Step']}. {row['Stage']}", icon=icon, color=color)
 
         st.dataframe(
             pd.DataFrame(parsed_rows),
             width="stretch",
             hide_index=True,
-            alt="Chronological LangGraph execution trace with stage statuses and UTC timestamps",
+            alt="Chronological workflow execution log with stage statuses and timestamps",
         )
 
 
@@ -486,16 +676,16 @@ def render_workflow_trace(state: dict[str, Any]) -> None:
 
 
 def render_agent_outputs(state: dict[str, Any]) -> None:
-    """Render structured outputs from all six agents and Brand Guard in organized sections."""
-    st.subheader("Agent outputs & governance inspection", icon=":material/fact_check:")
+    """Render structured outputs from all six agents and Brand Guard in polished tabs."""
+    st.subheader("Agent workbench outputs", icon=":material/fact_check:")
     tabs = st.tabs(
         [
-            "1. Market Research",
-            "2. Customer Intel",
-            "3. Strategy",
-            "4. Content & Brand Guard",
-            "5. Campaign Preview",
-            "6. Analytics & Optimization",
+            ":material/travel_explore: Research",
+            ":material/groups: Audience",
+            ":material/strategy: Strategy",
+            ":material/verified_user: Content & Guard",
+            ":material/rocket_launch: Preview",
+            ":material/monitoring: Analytics",
         ]
     )
 
@@ -504,21 +694,23 @@ def render_agent_outputs(state: dict[str, Any]) -> None:
         st.badge(str(research.get("data_label", "Sample Business Profile")), color="violet")
         st.write(research.get("summary", "No research output yet."))
         col_q, col_kw = st.columns(2)
-        with col_q.card("Key validation questions (G2)", border=True):
+        with col_q.card("Key validation questions", icon=":material/quiz:", border=True, height="stretch"):
             for q in research.get("key_questions_to_validate", []):
                 st.markdown(f"- {q}")
-        with col_kw.card("Candidate search terms", border=True):
-            for kw in research.get("candidate_search_terms", []):
-                st.markdown(f"- `{kw}`")
+        with col_kw.card("Candidate search terms", icon=":material/search:", border=True, height="stretch"):
+            with st.container(horizontal=True):
+                for kw in research.get("candidate_search_terms", []):
+                    st.badge(kw, color="gray")
         competitors = research.get("competitors", [])
         if competitors:
             st.dataframe(
                 pd.DataFrame(competitors),
                 width="stretch",
                 hide_index=True,
-                alt="Competitor baseline table for GUVI, Scaler, and Great Learning",
+                alt="Competitor baseline observations for the active business market",
             )
-        st.caption(research.get("notes", ""))
+        if research.get("notes"):
+            st.caption(research["notes"])
 
     with tabs[1]:
         customer = state.get("customer_output") or {}
@@ -530,13 +722,13 @@ def render_agent_outputs(state: dict[str, Any]) -> None:
                 pd.DataFrame(personas),
                 width="stretch",
                 hide_index=True,
-                alt="Customer persona hypotheses for college students, fresh graduates, and coding beginners",
+                alt="Target customer persona hypotheses and validation statuses",
             )
         col_obj, col_msg = st.columns(2)
-        with col_obj.card("Barriers & objections", border=True):
+        with col_obj.card("Barriers & objections", icon=":material/report_problem:", border=True, height="stretch"):
             for item in customer.get("objections", []):
                 st.markdown(f"- {item}")
-        with col_msg.card("Messaging guidelines", border=True):
+        with col_msg.card("Messaging guidelines", icon=":material/forum:", border=True, height="stretch"):
             for item in customer.get("messaging_guidelines", []):
                 st.markdown(f"- {item}")
 
@@ -548,26 +740,30 @@ def render_agent_outputs(state: dict[str, Any]) -> None:
             st.warning(
                 strategy["feasibility_warning"],
                 icon=":material/warning:",
-                title="Feasibility risk check (M4)",
+                title="Feasibility note",
             )
         col_split, col_cal = st.columns(2)
-        with col_split.card("Channel & budget split", border=True):
+        with col_split.card("Channel & budget split", icon=":material/pie_chart:", border=True, height="stretch"):
             channel_split = strategy.get("channel_split", [])
             if channel_split:
                 st.dataframe(
                     pd.DataFrame(channel_split),
                     width="stretch",
                     hide_index=True,
-                    alt="Proposed channel budget allocation across Meta, Google Search, and Campus Community",
+                    column_config={
+                        "budget_inr": st.column_config.NumberColumn("Budget (₹)", format="₹%,.0f"),
+                        "share_pct": st.column_config.NumberColumn("Share", format="%.0f%%"),
+                    },
+                    alt="Proposed channel budget allocation table",
                 )
-        with col_cal.card("30-day calendar phases", border=True):
+        with col_cal.card("Campaign roadmap phases", icon=":material/calendar_month:", border=True, height="stretch"):
             calendar_phases = strategy.get("calendar_phases", [])
             if calendar_phases:
                 st.dataframe(
                     pd.DataFrame(calendar_phases),
                     width="stretch",
                     hide_index=True,
-                    alt="Four-phase 30-day campaign calendar outline",
+                    alt="Phased campaign schedule roadmap",
                 )
 
     with tabs[3]:
@@ -575,30 +771,32 @@ def render_agent_outputs(state: dict[str, Any]) -> None:
         brand_guard = state.get("brand_guard_output") or {}
         with st.container(horizontal=True, vertical_alignment="center"):
             st.badge(str(content.get("data_label", "Sample Business Profile")), color="violet")
-            st.caption(f"Brand tone applied: {content.get('brand_tone_applied', '')}")
+            st.caption(f"Tone applied: {content.get('brand_tone_applied', 'Standard')}")
         variants = content.get("variants", [])
         if variants:
             st.dataframe(
                 pd.DataFrame(variants),
                 width="stretch",
                 hide_index=True,
-                alt="Creative ad copy variants and single-variable A/B pairs",
+                alt="Creative ad copy variants and single-variable A/B test pairs",
             )
-        st.caption(content.get("ab_test_rule_note", ""))
+        if content.get("ab_test_rule_note"):
+            st.caption(content["ab_test_rule_note"])
 
         with st.card(
-            "Brand Guard validation (component, not a separate AI agent)",
+            "Brand Guard compliance review",
             icon=":material/verified_user:",
+            caption="Deterministic rule gate verifying claims and A/B test integrity.",
             border=True,
         ):
             overall = str(brand_guard.get("overall_status", "REVIEW"))
-            _, guard_color = _status_badge(overall)
+            g_label, g_color, g_icon = _status_badge(overall)
             with st.container(horizontal=True, vertical_alignment="center"):
-                st.badge(f"Overall: {overall}", color=guard_color)
+                st.badge(f"Overall: {g_label}", icon=g_icon, color=g_color)
                 st.caption(
-                    f"PASS: {brand_guard.get('passed_count', 0)} · "
-                    f"REVIEW: {brand_guard.get('review_count', 0)} · "
-                    f"REJECT: {brand_guard.get('rejected_count', 0)}"
+                    f"Passed: {brand_guard.get('passed_count', 0)} · "
+                    f"Needs review: {brand_guard.get('review_count', 0)} · "
+                    f"Blocked: {brand_guard.get('rejected_count', 0)}"
                 )
             checks = brand_guard.get("checks", [])
             if checks:
@@ -606,38 +804,63 @@ def render_agent_outputs(state: dict[str, Any]) -> None:
                     pd.DataFrame(checks),
                     width="stretch",
                     hide_index=True,
-                    alt="Brand Guard validation results per ad variant",
+                    alt="Brand Guard validation results per creative variant",
                 )
 
     with tabs[4]:
         execution = state.get("execution_output") or {}
         if not execution:
             st.warning(
-                "Campaign Preview forecasting was paused at the Human Approval checkpoint.",
+                "Campaign preview forecasting is paused pending Human Approval.",
                 icon=":material/pause_circle:",
-                title="Awaiting Human Approval",
+                title="Awaiting approval",
             )
         else:
             st.badge(str(execution.get("data_label", "Forecast / Estimated Results")), color="blue")
-            st.write(execution.get("notes", ""))
+            if execution.get("notes"):
+                st.write(execution["notes"])
             sim_rows = execution.get("simulated_rows", [])
             if sim_rows:
                 st.dataframe(
                     _format_provenance_table(sim_rows),
                     width="stretch",
                     hide_index=True,
-                    alt="Channel forecast metrics classified as Forecast / Estimated Results",
+                    column_config={
+                        "spend": st.column_config.NumberColumn("Spend (₹)", format="₹%,.0f"),
+                        "impressions": st.column_config.NumberColumn("Impressions", format="%,d"),
+                        "clicks": st.column_config.NumberColumn("Clicks", format="%,d"),
+                        "registrations": st.column_config.NumberColumn("Projected Regs", format="%,d"),
+                    },
+                    alt="Forecasted channel metrics classified as Forecast / Estimated Results",
                 )
-            with st.expander("Sign-up form governance & consent rules (M3)"):
-                st.json(execution.get("signup_form_rules", {}))
+            form_rules = execution.get("signup_form_rules") or {}
+            if form_rules:
+                with st.expander("Consent & sign-up form rules", icon=":material/fact_check:"):
+                    rows = [
+                        {
+                            "Rule": str(k).replace("_", " ").capitalize(),
+                            "Setting": (
+                                ", ".join(str(x) for x in v)
+                                if isinstance(v, list)
+                                else ("Yes" if v is True else "No" if v is False else str(v))
+                            ),
+                        }
+                        for k, v in form_rules.items()
+                    ]
+                    st.dataframe(
+                        pd.DataFrame(rows),
+                        width="stretch",
+                        hide_index=True,
+                        alt="Sign-up form consent and validation rules",
+                    )
 
     with tabs[5]:
         analytics = state.get("analytics_output") or {}
         if not analytics:
             st.warning(
-                "Analytics & Optimization did not run because Campaign Preview execution was not approved.",
+                "Analytics and optimization guidance run once campaign preview execution is approved.",
                 icon=":material/analytics:",
-                title="Analytics skipped at checkpoint",
+                title="Awaiting approved forecast",
             )
         else:
             with st.container(horizontal=True, vertical_alignment="center"):
@@ -649,7 +872,7 @@ def render_agent_outputs(state: dict[str, Any]) -> None:
                     _format_provenance_table(kpis),
                     width="stretch",
                     hide_index=True,
-                    alt="Computed campaign forecast KPIs with numerator, denominator, formula, and reporting period",
+                    alt="Computed campaign forecast KPIs with formulas and reporting periods",
                 )
             if analytics.get("ab_test_assessment"):
                 st.caption(analytics["ab_test_assessment"])
@@ -657,34 +880,59 @@ def render_agent_outputs(state: dict[str, Any]) -> None:
                 st.info(
                     analytics["feedback_to_strategy"],
                     icon=":material/sync:",
-                    title="Optimization feedback to Strategy",
+                    title="Optimization feedback to strategy",
                 )
 
 
 def render_final_report(state: dict[str, Any]) -> None:
-    """Render structured Campaign Intelligence Report presentation."""
+    """Render an editorial executive Campaign Intelligence Report with export."""
     report = state.get("final_report") or {}
     if not report:
-        st.caption("Run the Campaign Preview workflow to generate the Campaign Intelligence Report.")
+        st.caption("Complete a workflow run to generate the Campaign Intelligence Report.")
         return
 
     st.subheader("Campaign Intelligence Report", icon=":material/summarize:")
+
+    business_name = str(report.get("business_name", "Business"))
+    slug = "".join(ch.lower() if ch.isalnum() else "-" for ch in business_name).strip("-") or "marketmind"
+
     with st.card(
-        f"{report.get('business_name', 'Business')} — Campaign Intelligence Report",
+        f"{business_name} — Campaign Intelligence Report",
         icon=":material/description:",
-        caption=f"{report.get('location', '')} · {report.get('campaign_duration_days', 30)} days · ₹{float(report.get('total_budget', 0)):,.0f}",
+        caption=f"{report.get('location', '')} · {report.get('campaign_duration_days', 30)}-day campaign plan",
         border=True,
     ):
         with st.container(horizontal=True, vertical_alignment="center"):
-            st.badge("Business Input", color="violet")
+            st.badge("Sample Business Profile", color="violet")
             st.badge("Forecast / Estimated Results", color="blue")
-            _, wf_color = _status_badge(str(report.get("workflow_status", "")))
-            st.badge(f"Workflow: {report.get('workflow_status', '')}", color=wf_color)
-            _, bg_color = _status_badge(str(report.get("brand_guard_status", "")))
-            st.badge(f"Brand Guard: {report.get('brand_guard_status', '')}", color=bg_color)
-            _, ap_color = _status_badge(str(report.get("approval_status", "")))
-            st.badge(f"Approval: {report.get('approval_status', '')}", color=ap_color)
+            wf_txt, wf_color, wf_icon = _status_badge(str(report.get("workflow_status", "")))
+            st.badge(f"Workflow: {wf_txt}", icon=wf_icon, color=wf_color)
+            bg_txt, bg_color, bg_icon = _status_badge(str(report.get("brand_guard_status", "")))
+            st.badge(f"Brand Guard: {bg_txt}", icon=bg_icon, color=bg_color)
+            ap_txt, ap_color, ap_icon = _status_badge(str(report.get("approval_status", "")))
+            st.badge(f"Approval: {ap_txt}", icon=ap_icon, color=ap_color)
 
+        with st.grid(3, gap="small"):
+            st.metric(
+                "Proposed budget",
+                f"₹{float(report.get('total_budget', 0)):,.0f}",
+                border=True,
+                height="stretch",
+            )
+            st.metric(
+                "Campaign duration",
+                f"{int(report.get('campaign_duration_days', 30))} days",
+                border=True,
+                height="stretch",
+            )
+            st.metric(
+                "Recommendations",
+                f"{len(report.get('recommendations') or [])}",
+                border=True,
+                height="stretch",
+            )
+
+        st.markdown("**Executive summary**")
         st.write(report.get("executive_summary", ""))
 
         report_kpis = report.get("kpis") or []
@@ -694,42 +942,97 @@ def render_final_report(state: dict[str, Any]) -> None:
                 _format_provenance_table(report_kpis),
                 width="stretch",
                 hide_index=True,
-                alt="Campaign Intelligence Report KPI summary table with formulas and reporting periods",
+                alt="Campaign Intelligence Report KPI summary table",
             )
 
         col_recs, col_fb = st.columns(2)
-        with col_recs.card("Optimization recommendations", border=True):
-            for rec in report.get("recommendations", []):
-                st.markdown(f"- {rec}")
-        with col_fb.card("Strategy feedback & governance notice", border=True):
+        with col_recs.card("Optimization recommendations", icon=":material/tips_and_updates:", border=True, height="stretch"):
+            recs = report.get("recommendations") or []
+            if recs:
+                for idx, rec in enumerate(recs, start=1):
+                    st.markdown(f"**{idx}.** {rec}")
+            else:
+                st.caption("No recommendations generated yet.")
+        with col_fb.card("Strategy feedback & disclosure", icon=":material/info:", border=True, height="stretch"):
             feedback = state.get("feedback_to_strategy") or "Awaiting approved Campaign Preview feedback."
             st.write(feedback)
             st.caption(report.get("disclaimer", ""))
 
+        with st.container(horizontal=True, horizontal_alignment="right"):
+            st.download_button(
+                "Download report (.md)",
+                data=_build_report_markdown(state),
+                file_name=f"{slug}-campaign-report.md",
+                mime="text/markdown",
+                icon=":material/download:",
+                key=f"download_report_{state.get('run_id', 'active')}",
+            )
+
 
 def render_run_history(
     runs: list[dict[str, Any]],
-    on_load_run: Any,
+    on_load_run: Callable[[str], None],
 ) -> None:
-    """Render persisted SQLite workflow runs with an action to inspect any run."""
+    """Render saved SQLite campaign history with clean business-first columns."""
     st.subheader("SQLite workflow run history", icon=":material/database:")
     if not runs:
-        st.caption("No workflow runs persisted in SQLite yet.")
+        st.info(
+            "No saved campaign runs found yet. Create a campaign brief in Command Center to get started.",
+            icon=":material/inbox:",
+        )
         return
 
+    completed_count = sum(1 for r in runs if str(r.get("workflow_status", "")).upper() == "COMPLETED")
+    awaiting_count = sum(
+        1 for r in runs if str(r.get("workflow_status", "")).upper() == "AWAITING_HUMAN_APPROVAL"
+    )
+    with st.grid(3, gap="small"):
+        st.metric("Saved campaigns", f"{len(runs)}", border=True, height="stretch")
+        st.metric("Completed previews", f"{completed_count}", border=True, height="stretch")
+        st.metric("Awaiting approval", f"{awaiting_count}", border=True, height="stretch")
+
+    display_df = pd.DataFrame(runs).copy()
+    if "workflow_status" in display_df.columns:
+        display_df["workflow_status"] = display_df["workflow_status"].astype(str).map(format_workflow_status)
+    if "approval_status" in display_df.columns:
+        display_df["approval_status"] = display_df["approval_status"].astype(str).map(format_approval_status)
+    if "data_status" in display_df.columns:
+        display_df["data_status"] = (
+            display_df["data_status"].astype(str).map(lambda v: _PROVENANCE_DISPLAY_MAP.get(v, v))
+        )
+
     st.dataframe(
-        _format_provenance_table(runs),
+        display_df,
         width="stretch",
         hide_index=True,
-        alt="Persisted SQLite workflow runs for MarketMind AI",
+        column_config={
+            "run_id": st.column_config.TextColumn("Run ref"),
+            "business_name": st.column_config.TextColumn("Business"),
+            "campaign_goal": st.column_config.TextColumn("Campaign goal"),
+            "total_budget": st.column_config.NumberColumn("Budget (₹)", format="₹%,.0f"),
+            "approval_status": st.column_config.TextColumn("Approval"),
+            "workflow_status": st.column_config.TextColumn("Status"),
+            "data_status": st.column_config.TextColumn("Data classification"),
+        },
+        alt="Saved SQLite campaign runs ordered newest first",
     )
 
-    run_ids = [str(r["run_id"]) for r in runs]
+    label_map = {
+        str(r["run_id"]): f"{r.get('business_name', 'Business')} · {format_workflow_status(str(r.get('workflow_status', '')))} ({r['run_id']})"
+        for r in runs
+    }
+    run_ids = list(label_map.keys())
     with st.container(horizontal=True, vertical_alignment="bottom"):
         selected_id = st.selectbox(
-            "Select a saved run to load into Command Center",
+            "Load a saved campaign",
             options=run_ids,
+            format_func=lambda rid: label_map.get(rid, rid),
             key="history_run_select",
         )
-        if st.button("Load saved run", icon=":material/history:", key="load_saved_run_btn"):
+        if st.button(
+            "Load campaign",
+            type="primary",
+            icon=":material/history:",
+            key="load_saved_run_btn",
+        ):
             on_load_run(selected_id)

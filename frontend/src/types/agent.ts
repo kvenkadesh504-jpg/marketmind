@@ -58,7 +58,7 @@ export const MARKETMIND_AGENTS: readonly AgentDefinition[] = [
     domain: 'Competitive & Category Intelligence',
     handoffOwner: 'G2',
     description:
-      'Monitors competitor courses, offers, CTAs, and Coimbatore market trends with cited sources.',
+      'Monitors competitor offerings, messaging, CTAs, and target market trends with cited sources.',
   },
   {
     id: 'customer-intelligence',
@@ -78,7 +78,7 @@ export const MARKETMIND_AGENTS: readonly AgentDefinition[] = [
     domain: 'Positioning & Channel Architecture',
     handoffOwner: 'M1 / G1',
     description:
-      'Designs channel split, ₹10,000 budget allocation, 30-day calendar, and feasibility checks.',
+      'Designs channel split, budget allocation, campaign roadmap, and feasibility checks.',
   },
   {
     id: 'creative-content',

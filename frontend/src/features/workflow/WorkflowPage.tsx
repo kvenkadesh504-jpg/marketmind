@@ -11,6 +11,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
@@ -26,6 +27,12 @@ import {
   Modal,
   type BadgeVariant,
 } from '@/components/ui';
+import {
+  formatApprovalStatus,
+  formatBrandGuardStatus,
+  formatCampaignStatus,
+  formatWorkflowStatus,
+} from '@/lib';
 import type { ApprovalDecision, WorkflowRunDetailResponse } from '@/types';
 
 type NodeStatus =
@@ -563,10 +570,24 @@ function renderStageReport(nodeId: string, run: WorkflowRunDetailResponse) {
   }
 }
 
+const BUSINESS_STEPS: ReadonlyArray<{
+  nodeId: string;
+  label: string;
+  summary: string;
+}> = [
+  { nodeId: 'research', label: 'Research', summary: 'Market findings' },
+  { nodeId: 'customer', label: 'Audience', summary: 'Customer insights' },
+  { nodeId: 'strategy', label: 'Strategy', summary: 'Channels & budget' },
+  { nodeId: 'content', label: 'Content', summary: 'Ad copy & tests' },
+  { nodeId: 'human_approval', label: 'Approval', summary: 'Compliance & review' },
+  { nodeId: 'report', label: 'Forecast & Report', summary: 'Projections & summary' },
+];
+
 export function WorkflowPage() {
   const { notify } = useToast();
   const { activeRun, runs, loadRun, isSubmittingApproval, submitApproval } = useWorkflow();
   const [selectedId, setSelectedId] = useState<string>('research');
+  const [pipelineView, setPipelineView] = useState<'business' | 'technical'>('business');
   const [note, setNote] = useState('');
   const [confirmRejectOpen, setConfirmRejectOpen] = useState(false);
 
@@ -588,8 +609,8 @@ export function WorkflowPage() {
     setConfirmRejectOpen(false);
     if (updated) {
       notify({
-        title: `Approval updated: ${decision}`,
-        description: `Campaign status: ${updated.campaign_status}`,
+        title: `Approval updated: ${formatApprovalStatus(decision)}`,
+        description: `Status: ${formatCampaignStatus(updated.campaign_status)}`,
         variant:
           updated.brand_guard_output?.overall_status === 'REJECT'
             ? 'error'
@@ -605,21 +626,21 @@ export function WorkflowPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Interactive Agent Workflow"
-        description="Inspect each stage, execution timing, and structured output from the active run."
+        title="Strategy Workflow"
+        description="Follow each step from market research through approval, simulated execution, and final reporting."
         badge={
           activeRun ? (
             <Badge
               variant={
                 activeRun.workflow_status === 'COMPLETED'
-                  ? 'lime'
+                  ? 'emerald'
                   : activeRun.workflow_status === 'FAILED'
                     ? 'danger'
                     : 'warning'
               }
               size="md"
             >
-              {activeRun.workflow_status}
+              {formatWorkflowStatus(activeRun.workflow_status)}
             </Badge>
           ) : (
             <Badge variant="neutral" size="md">
@@ -627,31 +648,53 @@ export function WorkflowPage() {
             </Badge>
           )
         }
+        meta={
+          activeRun ? (
+            <>
+              <span className="font-medium text-text-primary">{activeRun.business_name}</span>
+              <span>·</span>
+              <span>{activeRun.location}</span>
+              <span>·</span>
+              <span>{formatCampaignStatus(activeRun.campaign_status)}</span>
+            </>
+          ) : undefined
+        }
         actions={
-          runs.length > 0 && (
-            <div className="relative inline-flex items-center">
-              <select
-                id="workflow-run-select"
-                name="workflow-run-select"
-                aria-label="Switch workflow run"
-                value={activeRun?.run_id ?? ''}
-                onChange={(e) => {
-                  if (e.target.value) void loadRun(e.target.value);
-                }}
-                className="h-9 appearance-none rounded-[4px] border border-[var(--mm-border-strong)] bg-surface pl-3 pr-9 font-mono text-xs text-text-primary focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/20 cursor-pointer"
+          <div className="flex flex-wrap items-center gap-2">
+            {runs.length > 0 && (
+              <div className="relative inline-flex items-center">
+                <select
+                  id="workflow-run-select"
+                  name="workflow-run-select"
+                  aria-label="Switch campaign run"
+                  value={activeRun?.run_id ?? ''}
+                  onChange={(e) => {
+                    if (e.target.value) void loadRun(e.target.value);
+                  }}
+                  className="h-9 appearance-none rounded-[4px] border border-[var(--mm-border-strong)] bg-surface pl-3 pr-9 text-xs text-text-primary focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/20 cursor-pointer"
+                >
+                  {runs.map((r) => (
+                    <option key={r.run_id} value={r.run_id}>
+                      {r.business_name} · {formatWorkflowStatus(r.workflow_status)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-text-secondary"
+                  aria-hidden="true"
+                />
+              </div>
+            )}
+            <Link to="/agents">
+              <Button
+                variant="secondary"
+                size="sm"
+                rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
               >
-                {runs.map((r) => (
-                  <option key={r.run_id} value={r.run_id}>
-                    {r.run_id} · {r.workflow_status}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-text-secondary"
-                aria-hidden="true"
-              />
-            </div>
-          )
+                Agent Details
+              </Button>
+            </Link>
+          </div>
         }
       />
 
@@ -660,96 +703,247 @@ export function WorkflowPage() {
           <CardHeader>
             <CardTitle>No workflow run selected</CardTitle>
             <CardDescription>
-              Start a campaign workflow from the Dashboard or AI Marketing Workspace to inspect live
-              LangGraph node states, timings, and structured outputs.
+              Start a campaign brief in Workspace to explore every stage, approval gate, and
+              generated marketing output.
             </CardDescription>
           </CardHeader>
+          <CardContent className="pt-2">
+            <Link to="/workspace">
+              <Button
+                variant="primary"
+                size="sm"
+                rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+              >
+                Create Campaign Brief
+              </Button>
+            </Link>
+          </CardContent>
         </Card>
       ) : (
         <>
           <Card padding="md">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-text-primary">
                 <GitBranch className="h-4 w-4 text-cobalt" aria-hidden="true" />
-                <span>Orchestration Pipeline ({PIPELINE_NODES.length} Stages)</span>
+                <span>
+                  {pipelineView === 'business'
+                    ? 'Campaign Progress'
+                    : `Technical Pipeline (${PIPELINE_NODES.length} Stages)`}
+                </span>
               </div>
-              <div className="flex flex-wrap gap-2 text-xs">
-                <Badge variant="violet">6 AI Agents</Badge>
-                <Badge variant="info">1 Planning Service</Badge>
-                <Badge variant="warning">2 Governance Gates</Badge>
+
+              <div className="inline-flex rounded-[4px] border border-[var(--mm-border-strong)] bg-canvas p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setPipelineView('business')}
+                  className={`rounded-[3px] px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    pipelineView === 'business'
+                      ? 'bg-cobalt text-[var(--mm-primary-fg)]'
+                      : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  Campaign Progress
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPipelineView('technical')}
+                  className={`rounded-[3px] px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    pipelineView === 'technical'
+                      ? 'bg-cobalt text-[var(--mm-primary-fg)]'
+                      : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  Technical Pipeline (10 Stages)
+                </button>
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {PIPELINE_NODES.map((node, index) => {
-                const status = resolveNodeStatus(node, activeRun);
-                const matches = activeRun.execution_trace.filter((e) => e.stage === node.stageName);
-                const latest = matches[matches.length - 1];
-                const isSelected = node.id === selectedNode.id;
+            {pipelineView === 'business' ? (
+              (() => {
+                const stepStatuses = BUSINESS_STEPS.map((step) => {
+                  const node =
+                    PIPELINE_NODES.find((n) => n.id === step.nodeId) ?? PIPELINE_NODES[0]!;
+                  return {
+                    ...step,
+                    status: resolveNodeStatus(node, activeRun),
+                  };
+                });
+                const completedSteps = stepStatuses.filter((s) => s.status === 'Completed').length;
+                const progressPct = Math.round((completedSteps / BUSINESS_STEPS.length) * 100);
 
                 return (
-                  <button
-                    key={node.id}
-                    type="button"
-                    onClick={() => setSelectedId(node.id)}
-                    className={`flex flex-col justify-between gap-2 rounded-[5px] border p-3.5 text-left transition-colors duration-150 cursor-pointer ${
-                      isSelected
-                        ? 'border-[#202124] bg-[#202124] text-[#F5F0E7]'
-                        : 'border-deep-blue bg-canvas/55 hover:border-lilac hover:bg-surface-elevated/65'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge
-                        variant={
-                          isSelected
-                            ? 'lime'
-                            : node.kind === 'AI Agent'
-                              ? 'violet'
-                              : node.kind === 'Service'
-                                ? 'info'
-                                : node.kind === 'Governance'
-                                  ? 'warning'
-                                  : 'neutral'
-                        }
-                      >
-                        {node.kind}
-                      </Badge>
-                      {index < PIPELINE_NODES.length - 1 && (
-                        <ArrowRight
-                          className={`h-3.5 w-3.5 ${isSelected ? 'text-[#D98B68]' : 'text-text-muted'}`}
-                          aria-hidden="true"
-                        />
-                      )}
-                    </div>
-                    <div>
-                      <p
-                        className={`text-sm font-semibold ${isSelected ? 'text-[#F5F0E7]' : 'text-text-primary'}`}
-                      >
-                        {node.label}
-                      </p>
-                      <p
-                        className={`mt-0.5 text-xs line-clamp-2 ${isSelected ? 'text-[#D8D1C7]' : 'text-text-secondary'}`}
-                      >
-                        {node.description}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-1 pt-1">
-                      <Badge variant={isSelected ? 'violet' : statusToBadgeVariant(status)}>
-                        {status}
-                      </Badge>
-                      {typeof latest?.duration_ms === 'number' && (
-                        <span
-                          className={`inline-flex items-center gap-1 font-mono text-[11px] ${isSelected ? 'text-[#D98B68]' : 'text-text-muted'}`}
-                        >
-                          <Clock className="h-3 w-3" aria-hidden="true" />
-                          {latest.duration_ms.toFixed(1)} ms
+                  <div className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between text-xs text-text-secondary">
+                        <span>
+                          {completedSteps} of {BUSINESS_STEPS.length} milestones completed
                         </span>
-                      )}
+                        <span className="font-mono font-medium text-text-primary">
+                          {progressPct}%
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
+                        <div
+                          className="h-full rounded-full bg-cobalt transition-[width] duration-300"
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
                     </div>
-                  </button>
+
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+                      {stepStatuses.map((step, index) => {
+                        const isSelected = selectedNode.id === step.nodeId;
+                        return (
+                          <button
+                            key={step.nodeId}
+                            type="button"
+                            onClick={() => setSelectedId(step.nodeId)}
+                            className={`flex flex-col justify-between gap-2 rounded-[5px] border p-3 text-left transition-colors duration-150 cursor-pointer ${
+                              isSelected
+                                ? 'border-[#202124] bg-[#202124] text-[#F5F0E7]'
+                                : 'border-deep-blue bg-canvas/55 hover:border-lilac hover:bg-surface-elevated/65'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span
+                                className={`font-mono text-[10px] font-semibold ${
+                                  isSelected ? 'text-[#D98B68]' : 'text-text-muted'
+                                }`}
+                              >
+                                {String(index + 1).padStart(2, '0')}
+                              </span>
+                              <Badge
+                                variant={isSelected ? 'violet' : statusToBadgeVariant(step.status)}
+                              >
+                                {step.status === 'Waiting for Approval' ? 'Review' : step.status}
+                              </Badge>
+                            </div>
+                            <div>
+                              <p
+                                className={`text-sm font-semibold ${
+                                  isSelected ? 'text-[#F5F0E7]' : 'text-text-primary'
+                                }`}
+                              >
+                                {step.label}
+                              </p>
+                              <p
+                                className={`mt-0.5 text-xs ${
+                                  isSelected ? 'text-[#D8D1C7]' : 'text-text-secondary'
+                                }`}
+                              >
+                                {step.summary}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-xs text-text-muted">
+                      Select any milestone above to inspect its findings. Switch to{' '}
+                      <button
+                        type="button"
+                        onClick={() => setPipelineView('technical')}
+                        className="font-medium text-cobalt hover:underline cursor-pointer"
+                      >
+                        Technical Pipeline (10 Stages)
+                      </button>{' '}
+                      to inspect the full multi-agent LangGraph execution trace.
+                    </p>
+                  </div>
                 );
-              })}
-            </div>
+              })()
+            ) : (
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <Badge variant="violet">6 AI Agents</Badge>
+                  <Badge variant="info">1 Planning Service</Badge>
+                  <Badge variant="warning">2 Governance Gates</Badge>
+                  <Badge variant="neutral">1 Final Report</Badge>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  {PIPELINE_NODES.map((node, index) => {
+                    const status = resolveNodeStatus(node, activeRun);
+                    const matches = activeRun.execution_trace.filter(
+                      (e) => e.stage === node.stageName,
+                    );
+                    const latest = matches[matches.length - 1];
+                    const isSelected = node.id === selectedNode.id;
+
+                    return (
+                      <button
+                        key={node.id}
+                        type="button"
+                        onClick={() => setSelectedId(node.id)}
+                        className={`flex flex-col justify-between gap-2 rounded-[5px] border p-3.5 text-left transition-colors duration-150 cursor-pointer ${
+                          isSelected
+                            ? 'border-[#202124] bg-[#202124] text-[#F5F0E7]'
+                            : 'border-deep-blue bg-canvas/55 hover:border-lilac hover:bg-surface-elevated/65'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span
+                              className={`font-mono text-[10px] font-semibold ${
+                                isSelected ? 'text-[#D98B68]' : 'text-text-muted'
+                              }`}
+                            >
+                              {String(index + 1).padStart(2, '0')}
+                            </span>
+                            <Badge
+                              variant={
+                                isSelected
+                                  ? 'lime'
+                                  : node.kind === 'AI Agent'
+                                    ? 'violet'
+                                    : node.kind === 'Service'
+                                      ? 'info'
+                                      : node.kind === 'Governance'
+                                        ? 'warning'
+                                        : 'neutral'
+                              }
+                            >
+                              {node.kind}
+                            </Badge>
+                          </span>
+                          {index < PIPELINE_NODES.length - 1 && (index + 1) % 5 !== 0 && (
+                            <ArrowRight
+                              className={`hidden h-3.5 w-3.5 lg:block ${isSelected ? 'text-[#D98B68]' : 'text-text-muted'}`}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </div>
+                        <div>
+                          <p
+                            className={`text-sm font-semibold ${isSelected ? 'text-[#F5F0E7]' : 'text-text-primary'}`}
+                          >
+                            {node.label}
+                          </p>
+                          <p
+                            className={`mt-0.5 text-xs line-clamp-2 ${isSelected ? 'text-[#D8D1C7]' : 'text-text-secondary'}`}
+                          >
+                            {node.description}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-1 pt-1">
+                          <Badge variant={isSelected ? 'violet' : statusToBadgeVariant(status)}>
+                            {status}
+                          </Badge>
+                          {typeof latest?.duration_ms === 'number' && (
+                            <span
+                              className={`inline-flex items-center gap-1 font-mono text-[11px] ${isSelected ? 'text-[#D98B68]' : 'text-text-muted'}`}
+                            >
+                              <Clock className="h-3 w-3" aria-hidden="true" />
+                              {latest.duration_ms.toFixed(1)} ms
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </Card>
 
           <div className="grid gap-6 lg:grid-cols-3">
@@ -825,11 +1019,13 @@ export function WorkflowPage() {
                             : 'warning'
                       }
                     >
-                      {activeRun.brand_guard_output?.overall_status ?? 'PENDING'}
+                      {formatBrandGuardStatus(
+                        activeRun.brand_guard_output?.overall_status ?? 'PENDING',
+                      )}
                     </Badge>
                   </div>
                   <div className="flex items-center justify-between rounded-[4px] border border-deep-blue bg-surface px-3 py-2">
-                    <span className="text-text-secondary">Human Approval</span>
+                    <span className="text-text-secondary">Approval Status</span>
                     <Badge
                       variant={
                         activeRun.approval_status === 'APPROVED'
@@ -839,12 +1035,14 @@ export function WorkflowPage() {
                             : 'warning'
                       }
                     >
-                      {activeRun.approval_status}
+                      {formatApprovalStatus(activeRun.approval_status)}
                     </Badge>
                   </div>
-                  <div className="flex items-center justify-between rounded-[4px] border border-deep-blue bg-surface px-3 py-2">
+                  <div className="flex items-center justify-between gap-2 rounded-[4px] border border-deep-blue bg-surface px-3 py-2">
                     <span className="text-text-secondary">Campaign Status</span>
-                    <span className="font-mono text-text-primary">{activeRun.campaign_status}</span>
+                    <span className="text-right font-medium text-text-primary">
+                      {formatCampaignStatus(activeRun.campaign_status)}
+                    </span>
                   </div>
                 </div>
 
@@ -852,20 +1050,20 @@ export function WorkflowPage() {
                   <div className="flex items-start gap-2 rounded-lg border border-rose/40 bg-[var(--mm-rose-soft)] p-3 text-xs text-[var(--mm-rose-text)]">
                     <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>
-                      Brand Guard REJECT is non-overridable. Execution and Analytics remain blocked
-                      until prohibited content is fixed and revalidated.
+                      Brand Guard blocked this campaign. Simulation and analytics remain paused
+                      until prohibited content is resolved and revalidated.
                     </span>
                   </div>
                 ) : activeRun.approval_status !== 'APPROVED' ? (
                   <div className="flex items-start gap-2 rounded-lg border border-amber/40 bg-[var(--mm-amber-soft)] p-3 text-xs text-[var(--mm-amber-text)]">
                     <PauseCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Waiting for explicit human approval before simulation runs.</span>
+                    <span>Waiting for explicit approval before simulation runs.</span>
                   </div>
                 ) : null}
 
                 <Input
                   label="Reviewer note"
-                  placeholder="Optional audit note"
+                  placeholder="Optional approval note"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                 />
@@ -873,6 +1071,12 @@ export function WorkflowPage() {
                   <Button
                     variant="primary"
                     size="sm"
+                    disabled={guardRejected}
+                    title={
+                      guardRejected
+                        ? 'Blocked by Brand Guard — prohibited claims cannot be overridden.'
+                        : undefined
+                    }
                     isLoading={isSubmittingApproval}
                     leftIcon={<CheckCircle2 className="h-4 w-4" />}
                     onClick={() => void handleApproval('APPROVED')}
@@ -904,7 +1108,7 @@ export function WorkflowPage() {
           <Modal
             open={confirmRejectOpen}
             title="Reject Campaign Execution?"
-            description="Downstream Campaign Execution and Analytics will remain paused/skipped and logged in the approval audit trail."
+            description="Campaign simulation and analytics will remain blocked and logged in your approval history."
             onClose={() => setConfirmRejectOpen(false)}
             footer={
               <>
@@ -923,8 +1127,9 @@ export function WorkflowPage() {
             }
           >
             <p className="text-sm text-text-secondary">
-              Run <strong className="font-mono text-text-primary">{activeRun.run_id}</strong> will
-              be set to <strong className="font-mono text-text-primary">PAUSED_REJECTED</strong>.
+              The campaign for{' '}
+              <strong className="text-text-primary">{activeRun.business_name}</strong> will be
+              marked as <strong>Blocked — Rejected</strong>.
             </p>
           </Modal>
         </>

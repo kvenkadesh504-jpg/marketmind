@@ -40,6 +40,71 @@ class BrandGuidelineChunk:
     text: str
 
 
+GENERIC_GOVERNANCE_SOURCE = "MarketMind AI Governance Standards"
+
+GENERIC_BRAND_GOVERNANCE_DOCUMENTS: tuple[BrandGuidelineDocument, ...] = (
+    BrandGuidelineDocument(
+        doc_id="gov-prohibited-claims-01",
+        title="Prohibited Guarantees, Certifications & Superlative Claims",
+        category="prohibited_claims",
+        source=GENERIC_GOVERNANCE_SOURCE,
+        section="Governance Standard 1: Claim Integrity",
+        owner="Brand Guard Governance",
+        is_approved_claim=False,
+        content=(
+            "Strictly prohibited claims for all businesses: Guaranteed jobs, placements, salaries, revenue, or outcomes. "
+            "Certification or accreditation claims that cannot be substantiated. "
+            "Invented testimonials, ratings, partnerships, outcomes, or discounts. "
+            "Invented statistics, unsupported superlatives (#1, best in market, world-class), or false urgency (hurry, last chance)."
+        ),
+    ),
+    BrandGuidelineDocument(
+        doc_id="gov-brand-voice-01",
+        title="Generic Brand Communication & Voice Standards",
+        category="brand_voice",
+        source=GENERIC_GOVERNANCE_SOURCE,
+        section="Governance Standard 2: Brand Voice",
+        owner="Brand Guard Governance",
+        is_approved_claim=False,
+        content=(
+            "Default voice principles: clear, honest, helpful, respectful, and professional. "
+            "Use plain customer-accessible language and short readable sentences. "
+            "Avoid shaming language, misleading framing, or manipulative pressure tactics."
+        ),
+    ),
+    BrandGuidelineDocument(
+        doc_id="gov-approved-ctas-01",
+        title="Generic Approved Call-to-Action (CTA) Allowlist",
+        category="approved_ctas",
+        source=GENERIC_GOVERNANCE_SOURCE,
+        section="Governance Standard 3: Default CTAs",
+        owner="Brand Guard Governance",
+        is_approved_claim=True,
+        content=(
+            "Generic approved CTAs: Learn More, Get Started, Start Today, Enquire Now, "
+            "Book a Demo, Sign Up, Register Now, Request Info, Contact Us."
+        ),
+    ),
+    BrandGuidelineDocument(
+        doc_id="gov-campaign-restrictions-01",
+        title="Campaign Execution, Consent, A/B Testing & Reporting Standards",
+        category="campaign_restrictions",
+        source=GENERIC_GOVERNANCE_SOURCE,
+        section="Governance Standard 4: Consent, Testing & Analytics",
+        owner="Brand Guard Governance",
+        is_approved_claim=False,
+        content=(
+            "Campaign restrictions: Count one conversion per unique email address. Email consent checkbox must be "
+            "unchecked by default; email only people who consented and include opt-out. "
+            "A/B testing changes one variable at a time (headline or CTA) with the same audience and offer; "
+            "never declare a winner without sufficient data (minimum 30 conversions per variant). "
+            "Keep forecast estimates separate from verified actual results; never imply simulated spend is real; "
+            "calculate ROAS only when verified revenue data exists."
+        ),
+    ),
+)
+
+# Isolated sample/test fixture only — NOT ingested by default in BrandKnowledgeStore.
 CODEUP_BRAND_DOCUMENTS: tuple[BrandGuidelineDocument, ...] = (
     BrandGuidelineDocument(
         doc_id="bg-approved-claims-01",

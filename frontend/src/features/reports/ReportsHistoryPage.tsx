@@ -1,5 +1,6 @@
-import { ChevronDown, RefreshCw, Search } from 'lucide-react';
+import { ArrowRight, ChevronDown, Download, Printer, RefreshCw, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
@@ -15,9 +16,38 @@ import {
   Skeleton,
   type DataTableColumn,
 } from '@/components/ui';
-import { formatInrCurrency } from '@/lib';
+import {
+  formatApprovalStatus,
+  formatBrandGuardStatus,
+  formatInrCurrency,
+  formatWorkflowStatus,
+} from '@/lib';
 import { marketmindApi } from '@/services/api';
 import type { ApiFinalMarketingReport, WorkflowRunSummary } from '@/types';
+
+function buildReportMarkdown(report: ApiFinalMarketingReport): string {
+  const recs = report.recommendations.map((r, i) => `${i + 1}. ${r}`).join('\n');
+  return [
+    `# ${report.business_name} — Campaign Intelligence Report`,
+    '',
+    `- **Location:** ${report.location}`,
+    `- **Duration:** ${report.campaign_duration_days} days`,
+    `- **Proposed Budget:** ${formatInrCurrency(report.total_budget)}`,
+    `- **Data Basis:** ${report.data_label}`,
+    `- **Brand Guard:** ${formatBrandGuardStatus(report.brand_guard_status)}`,
+    `- **Approval Status:** ${formatApprovalStatus(report.approval_status)}`,
+    '',
+    '## Executive Summary',
+    report.executive_summary,
+    '',
+    '## Recommendations',
+    recs || 'No recommendations recorded.',
+    '',
+    '## Disclosure',
+    report.disclaimer,
+    '',
+  ].join('\n');
+}
 
 export function ReportsHistoryPage() {
   const { notify } = useToast();
@@ -78,8 +108,8 @@ export function ReportsHistoryPage() {
     setLoadingRunId(null);
     if (loaded) {
       notify({
-        title: `Loaded ${runId}`,
-        description: `Status: ${loaded.workflow_status} · Campaign: ${loaded.campaign_status}`,
+        title: `Loaded ${loaded.business_name}`,
+        description: `Status: ${formatWorkflowStatus(loaded.workflow_status)}`,
         variant: 'info',
       });
     }
@@ -89,24 +119,42 @@ export function ReportsHistoryPage() {
     await refreshRuns();
     notify({
       title: 'History refreshed',
-      description: 'Synced persisted runs from SQLite.',
+      description: 'Synced saved campaign runs.',
       variant: 'info',
+    });
+  };
+
+  const handleDownloadMarkdown = () => {
+    if (!report) return;
+    const slug = report.business_name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    const blob = new Blob([buildReportMarkdown(report)], {
+      type: 'text/markdown;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug || 'marketmind'}-campaign-report.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify({
+      title: 'Report exported',
+      description: 'Downloaded Markdown campaign summary.',
+      variant: 'success',
     });
   };
 
   const runColumns: readonly DataTableColumn<WorkflowRunSummary>[] = [
     {
-      key: 'run_id',
-      header: 'Run ID',
-      numeric: true,
-      render: (r) => <span className="font-mono font-medium text-text-primary">{r.run_id}</span>,
-    },
-    { key: 'business', header: 'Business', render: (r) => r.business_name },
-    {
-      key: 'goal',
-      header: 'Campaign Goal',
+      key: 'business',
+      header: 'Campaign',
       render: (r) => (
-        <span className="line-clamp-1 max-w-xs text-text-secondary">{r.campaign_goal}</span>
+        <div className="min-w-0">
+          <p className="font-medium text-text-primary">{r.business_name}</p>
+          <p className="line-clamp-1 max-w-sm text-xs text-text-secondary">{r.campaign_goal}</p>
+        </div>
       ),
     },
     {
@@ -123,30 +171,30 @@ export function ReportsHistoryPage() {
         <Badge
           variant={
             r.approval_status === 'APPROVED'
-              ? 'teal'
+              ? 'emerald'
               : r.approval_status === 'REJECTED'
                 ? 'danger'
                 : 'warning'
           }
         >
-          {r.approval_status}
+          {formatApprovalStatus(r.approval_status)}
         </Badge>
       ),
     },
     {
       key: 'status',
-      header: 'Workflow',
+      header: 'Status',
       render: (r) => (
         <Badge
           variant={
             r.workflow_status === 'COMPLETED'
-              ? 'teal'
+              ? 'emerald'
               : r.workflow_status === 'FAILED'
                 ? 'danger'
                 : 'warning'
           }
         >
-          {r.workflow_status}
+          {formatWorkflowStatus(r.workflow_status)}
         </Badge>
       ),
     },
@@ -161,7 +209,7 @@ export function ReportsHistoryPage() {
           isLoading={loadingRunId === r.run_id}
           onClick={() => void handleLoadRun(r.run_id)}
         >
-          {activeRun?.run_id === r.run_id ? 'Active' : 'Load Run'}
+          {activeRun?.run_id === r.run_id ? 'Active' : 'Open'}
         </Button>
       ),
     },
@@ -170,82 +218,164 @@ export function ReportsHistoryPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="Reports & History"
-        description="Executive campaign intelligence report alongside searchable, filterable run history."
+        title="Reports"
+        description="Executive campaign intelligence summaries and searchable history across all saved marketing runs."
         actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            onClick={() => void handleRefresh()}
-          >
-            Refresh History
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {report && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Download className="h-3.5 w-3.5" />}
+                  onClick={handleDownloadMarkdown}
+                >
+                  Export Summary
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Printer className="h-3.5 w-3.5" />}
+                  onClick={() => window.print()}
+                >
+                  Print
+                </Button>
+              </>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+              onClick={() => void handleRefresh()}
+            >
+              Refresh
+            </Button>
+          </div>
         }
       />
 
       {isLoadingReport ? (
-        <Skeleton className="h-48" />
+        <Skeleton className="h-56" />
       ) : report ? (
         <Card className="border-t-4 border-t-[#B65338]">
           <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <CardTitle>{report.business_name} — Campaign Intelligence Report</CardTitle>
-                <CardDescription>
-                  {report.location} · {report.campaign_duration_days} days ·{' '}
-                  {formatInrCurrency(report.total_budget)}
+                <CardTitle className="text-xl">
+                  {report.business_name} — Executive Summary
+                </CardTitle>
+                <CardDescription className="mt-0.5">
+                  {report.location} · {report.campaign_duration_days}-day campaign plan
                 </CardDescription>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Badge variant="violet">{report.data_label}</Badge>
-                <Badge
-                  variant={
-                    report.brand_guard_status === 'PASS'
-                      ? 'lime'
-                      : report.brand_guard_status === 'REJECT'
-                        ? 'danger'
-                        : 'warning'
-                  }
-                >
-                  Brand Guard: {report.brand_guard_status}
-                </Badge>
-                <Badge variant={report.approval_status === 'APPROVED' ? 'lime' : 'warning'}>
-                  Approval: {report.approval_status}
-                </Badge>
-              </div>
+              <Badge variant="violet" size="md">
+                {report.data_label}
+              </Badge>
             </div>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <p className="text-sm text-text-primary">{report.executive_summary}</p>
-            <div className="rounded-lg border border-deep-blue bg-navy p-4">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                Optimization Recommendations
-              </h4>
-              <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-text-primary">
-                {report.recommendations.map((rec) => (
-                  <li key={rec}>{rec}</li>
-                ))}
-              </ul>
+          <CardContent className="flex flex-col gap-5">
+            {/* Report Key Metrics Strip */}
+            <div className="grid gap-3 rounded-[5px] border border-deep-blue bg-canvas/55 p-4 sm:grid-cols-3">
+              <div>
+                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-text-muted">
+                  Proposed Budget
+                </span>
+                <p className="mt-1 font-mono text-lg font-semibold text-text-primary">
+                  {formatInrCurrency(report.total_budget)}
+                </p>
+              </div>
+              <div>
+                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-text-muted">
+                  Brand Guard
+                </span>
+                <div className="mt-1.5">
+                  <Badge
+                    variant={
+                      report.brand_guard_status === 'PASS'
+                        ? 'emerald'
+                        : report.brand_guard_status === 'REJECT'
+                          ? 'danger'
+                          : 'warning'
+                    }
+                  >
+                    {formatBrandGuardStatus(report.brand_guard_status)}
+                  </Badge>
+                </div>
+              </div>
+              <div>
+                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-text-muted">
+                  Approval Status
+                </span>
+                <div className="mt-1.5">
+                  <Badge
+                    variant={
+                      report.approval_status === 'APPROVED'
+                        ? 'emerald'
+                        : report.approval_status === 'REJECTED'
+                          ? 'danger'
+                          : 'warning'
+                    }
+                  >
+                    {formatApprovalStatus(report.approval_status)}
+                  </Badge>
+                </div>
+              </div>
             </div>
-            <p className="text-xs text-text-secondary">{report.disclaimer}</p>
+
+            <p className="text-sm leading-relaxed text-text-primary">{report.executive_summary}</p>
+
+            {report.recommendations.length > 0 && (
+              <div className="flex flex-col gap-2.5">
+                <h4 className="text-xs font-semibold uppercase tracking-[0.07em] text-text-secondary">
+                  Key Recommendations
+                </h4>
+                <ol className="grid gap-2 sm:grid-cols-2">
+                  {report.recommendations.map((rec, idx) => (
+                    <li
+                      key={rec}
+                      className="flex items-start gap-2.5 rounded-[4px] border border-deep-blue bg-canvas/45 px-3.5 py-2.5 text-sm text-text-primary"
+                    >
+                      <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] bg-surface-elevated font-mono text-[11px] font-semibold text-cobalt">
+                        {idx + 1}
+                      </span>
+                      <span>{rec}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
+            <p className="rounded-[4px] border border-deep-blue bg-surface-elevated/60 px-3.5 py-2.5 text-xs text-text-secondary">
+              {report.disclaimer}
+            </p>
           </CardContent>
         </Card>
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>No report loaded</CardTitle>
+            <CardTitle>No report available yet</CardTitle>
             <CardDescription>
-              Select a persisted run below or launch a workflow from the Dashboard.
+              Select a saved campaign below or create a new campaign brief in Workspace.
             </CardDescription>
           </CardHeader>
+          <CardContent className="pt-2">
+            <Link to="/workspace">
+              <Button
+                variant="primary"
+                size="sm"
+                rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+              >
+                Create Campaign Brief
+              </Button>
+            </Link>
+          </CardContent>
         </Card>
       )}
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-lg font-semibold text-text-primary">
-            Workflow Run History ({filteredRuns.length} / {runs.length})
+            Campaign History ({filteredRuns.length} / {runs.length})
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
@@ -254,8 +384,8 @@ export function ReportsHistoryPage() {
                 id="reports-search"
                 name="reports-search"
                 type="search"
-                aria-label="Search workflow runs"
-                placeholder="Search run ID, business, goal..."
+                aria-label="Search campaigns"
+                placeholder="Search business or goal..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="h-9 w-full sm:w-60 rounded-[4px] border border-deep-blue bg-surface pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/20"
@@ -265,7 +395,7 @@ export function ReportsHistoryPage() {
               <select
                 id="reports-status-filter"
                 name="reports-status-filter"
-                aria-label="Filter runs by workflow status"
+                aria-label="Filter runs by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="h-9 appearance-none rounded-[4px] border border-deep-blue bg-surface pl-3 pr-9 text-xs text-text-primary focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/20 cursor-pointer"
@@ -284,12 +414,12 @@ export function ReportsHistoryPage() {
         </div>
 
         <DataTable
-          caption="Workflow run history"
+          caption="Campaign run history"
           columns={runColumns}
           data={filteredRuns}
           getRowKey={(r) => r.run_id}
-          emptyTitle="No matching workflow runs"
-          emptyDescription="Adjust your search/filter or launch a new workflow from the Dashboard."
+          emptyTitle="No matching campaigns"
+          emptyDescription="Adjust your search or create a new campaign brief in Workspace."
         />
       </section>
     </div>

@@ -2,7 +2,7 @@ export const CHART_THEME = {
   colors: {
     primary: '#B65338', // Burnt Terracotta
     secondary: '#D98B68', // Soft Apricot
-    tertiary: '#202124', // Ink Black
+    tertiary: 'var(--mm-text-primary)', // Adapts cleanly in light & dark themes
     accent: '#77716A', // Stone Grey
     neutral: 'var(--mm-text-secondary)',
     grid: 'var(--mm-chart-grid)',

@@ -64,6 +64,11 @@
     color: #202124;
   }
 
+  [data-theme='dark'] ::selection {
+    background-color: rgba(217, 139, 104, 0.38);
+    color: #f5f0e7;
+  }
+
   * {
     scrollbar-width: thin;
     scrollbar-color: var(--mm-border-strong) transparent;

@@ -8,6 +8,8 @@ from .brand_store import (
 from .embeddings import DeterministicHashEmbeddingFunction
 from .knowledge_docs import (
     CODEUP_BRAND_DOCUMENTS,
+    GENERIC_BRAND_GOVERNANCE_DOCUMENTS,
+    GENERIC_GOVERNANCE_SOURCE,
     BrandCategory,
     BrandGuidelineChunk,
     BrandGuidelineDocument,
@@ -22,6 +24,8 @@ __all__ = [
     "BrandKnowledgeStore",
     "CODEUP_BRAND_DOCUMENTS",
     "DeterministicHashEmbeddingFunction",
+    "GENERIC_BRAND_GOVERNANCE_DOCUMENTS",
+    "GENERIC_GOVERNANCE_SOURCE",
     "RetrievedBrandChunk",
     "chunk_brand_documents",
     "format_retrieved_context",

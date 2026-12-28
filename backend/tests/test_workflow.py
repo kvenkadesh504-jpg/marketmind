@@ -69,7 +69,7 @@ def test_full_langgraph_workflow_approved(tmp_path: Path) -> None:
     assert final_state["customer_output"]["data_label"] == "Unverified Baseline"
     assert len(final_state["personas"]) >= 2
     assert final_state["strategy_output"]["data_label"] == "Unverified Baseline"
-    assert final_state["content_output"]["data_label"] == "Sample Business Profile"
+    assert final_state["content_output"]["data_label"] == "Unverified Baseline"
     assert final_state["execution_output"]["data_label"] == "Forecast / Estimated Results"
     assert final_state["analytics_output"]["data_label"] == "Forecast / Estimated Results"
     assert final_state["final_report"]["data_label"] == "Campaign Intelligence Report"

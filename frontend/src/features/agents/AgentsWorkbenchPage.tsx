@@ -1,7 +1,10 @@
+import { ArrowLeft } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
 import {
   Badge,
+  Button,
   Card,
   CardContent,
   CardDescription,
@@ -160,23 +163,32 @@ export function AgentsWorkbenchPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Six-Agent Workbench"
-        description="Inspect structured outputs, Brand Guard validation results, RAG citations, and sign-up governance rules produced by each orchestration stage."
-        badge={
+        title="Agent Details"
+        description="Deep-dive view of structured outputs, audience research, strategy splits, Brand Guard audits, and simulated execution results."
+        meta={
           activeRun ? (
-            <Badge variant="violet" size="md">
-              {activeRun.run_id}
-            </Badge>
+            <>
+              <span className="font-medium text-text-primary">{activeRun.business_name}</span>
+              <span>·</span>
+              <span>{activeRun.location}</span>
+            </>
           ) : undefined
+        }
+        actions={
+          <Link to="/workflow">
+            <Button variant="secondary" size="sm" leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}>
+              Back to Strategy Workflow
+            </Button>
+          </Link>
         }
       />
 
       {!activeRun ? (
         <Card>
           <CardHeader>
-            <CardTitle>No active workflow run</CardTitle>
+            <CardTitle>No active campaign run</CardTitle>
             <CardDescription>
-              Launch a workflow from the Dashboard or load a saved run from Reports &amp; History.
+              Create a campaign brief in Workspace or open a saved run from Reports.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -406,11 +418,41 @@ export function AgentsWorkbenchPage() {
                   emptyDescription="Approve this run at the Human Approval checkpoint to run Campaign Execution simulation."
                 />
                 {activeRun.execution_output.signup_form_rules && (
-                  <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-4 text-xs text-text-secondary">
-                    <p className="font-semibold text-text-primary">Sign-Up Form Governance Rules</p>
-                    <pre className="mt-2 overflow-x-auto font-mono text-text-secondary">
-                      {JSON.stringify(activeRun.execution_output.signup_form_rules, null, 2)}
-                    </pre>
+                  <div className="rounded-[5px] border border-deep-blue bg-canvas/55 p-4 text-xs text-text-secondary">
+                    <p className="font-semibold text-text-primary">
+                      Sign-Up Form Consent &amp; Validation Rules
+                    </p>
+                    <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                      {Object.entries(activeRun.execution_output.signup_form_rules).map(
+                        ([key, value]) => (
+                          <div
+                            key={key}
+                            className="flex flex-col gap-0.5 rounded-[4px] border border-deep-blue bg-surface px-3 py-2"
+                          >
+                            <span className="font-medium capitalize text-text-muted">
+                              {key.replaceAll('_', ' ')}
+                            </span>
+                            <span className="text-text-primary">
+                              {Array.isArray(value)
+                                ? value.join(', ')
+                                : typeof value === 'boolean'
+                                  ? value
+                                    ? 'Yes'
+                                    : 'No'
+                                  : String(value)}
+                            </span>
+                          </div>
+                        ),
+                      )}
+                    </div>
+                    <details className="mt-3 rounded-[4px] border border-deep-blue bg-surface">
+                      <summary className="cursor-pointer px-3 py-1.5 font-medium text-text-muted hover:text-text-primary">
+                        Technical JSON
+                      </summary>
+                      <pre className="overflow-x-auto border-t border-deep-blue p-3 font-mono text-[11px] text-text-secondary">
+                        {JSON.stringify(activeRun.execution_output.signup_form_rules, null, 2)}
+                      </pre>
+                    </details>
                   </div>
                 )}
               </CardContent>

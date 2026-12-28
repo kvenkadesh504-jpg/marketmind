@@ -5,8 +5,19 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from app.data.demo_data import CODEUP_APPROVED_CTAS
 from app.models.schemas import BrandGuardCheckItem, BrandGuardDecision, BrandGuardOutput
+
+DEFAULT_APPROVED_CTAS: tuple[str, ...] = (
+    "Learn More",
+    "Get Started",
+    "Start Today",
+    "Enquire Now",
+    "Book a Demo",
+    "Sign Up",
+    "Register Now",
+    "Request Info",
+    "Contact Us",
+)
 
 PROHIBITED_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (
@@ -169,7 +180,7 @@ def validate_content_with_brand_guard(
     prohibited_claims: list[str] | None = None,
 ) -> dict[str, Any]:
     """Validate creative variants for accuracy, approved CTAs, tone, A/B integrity, and prohibited claims."""
-    allowed_ctas = set(approved_ctas or CODEUP_APPROVED_CTAS)
+    allowed_ctas = set(approved_ctas) if approved_ctas else set(DEFAULT_APPROVED_CTAS)
     variants = content_output.get("variants", [])
     checks: list[BrandGuardCheckItem] = []
 
