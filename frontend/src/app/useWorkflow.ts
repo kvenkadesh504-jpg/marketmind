@@ -26,6 +26,10 @@ export interface WorkflowContextValue {
     decision: ApprovalDecision,
     feedbackNote?: string,
   ) => Promise<WorkflowRunDetailResponse | null>;
+  iterateWorkflow: (
+    runId: string,
+    feedbackOverride?: string,
+  ) => Promise<WorkflowRunDetailResponse | null>;
   clearError: () => void;
 }
 

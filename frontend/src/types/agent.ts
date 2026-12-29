@@ -68,7 +68,7 @@ export const MARKETMIND_AGENTS: readonly AgentDefinition[] = [
     domain: 'Audience & Persona Synthesis',
     handoffOwner: 'G2 / M1',
     description:
-      'Validates student, fresh graduate, and coding beginner personas, barriers, and search terms.',
+      'Synthesizes customer personas, shopping preferences, purchase objections, and RAG-grounded messaging.',
   },
   {
     id: 'marketing-strategy',

@@ -30,13 +30,15 @@ def run_content_agent(state: dict[str, Any]) -> dict[str, Any]:
         for ch in (strategy_output.get("channel_split") or [])
         if isinstance(ch, dict) and ch.get("channel")
     ]
+    custom_notes = str(state.get("custom_brand_notes") or "").strip()
     upstream_context = ""
-    if persona_names or messaging_guidelines or positioning or channels:
+    if persona_names or messaging_guidelines or positioning or channels or custom_notes:
         upstream_context = (
             f"\nTarget Personas: {', '.join(persona_names) or 'N/A'}"
             f"\nMessaging Guidelines: {'; '.join(messaging_guidelines) or 'N/A'}"
             f"\nPositioning: {positioning or 'N/A'}"
             f"\nPlanned Channels: {', '.join(channels) or 'N/A'}"
+            f"\nBusiness Brand Notes: {custom_notes or 'None'}"
         )
 
     retrieval = get_brand_knowledge_store().retrieve(

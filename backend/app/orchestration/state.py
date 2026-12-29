@@ -23,6 +23,9 @@ class MarketingWorkflowState(TypedDict, total=False):
     brand_tone: str
     approved_claims: list[str]
     prohibited_claims: list[str]
+    custom_brand_notes: str
+    prior_feedback: str
+    parent_run_id: str | None
 
     # Six-agent & validation checkpoint outputs
     research_output: dict[str, Any]
@@ -34,6 +37,7 @@ class MarketingWorkflowState(TypedDict, total=False):
     campaign_status: str
     execution_output: dict[str, Any]
     analytics_output: dict[str, Any]
+    actual_rows: list[dict[str, Any]]
     feedback_to_strategy: str
     final_report: dict[str, Any]
 

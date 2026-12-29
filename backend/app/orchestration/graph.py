@@ -88,6 +88,7 @@ def _brand_guard_node(state: MarketingWorkflowState) -> dict[str, Any]:
             content_output,
             retrieved_chunks=content_output.get("retrieved_sources"),
             prohibited_claims=list(s.get("prohibited_claims") or []),
+            approved_claims=list(s.get("approved_claims") or []),
         )
         return {
             "brand_guard_output": brand_guard_output,
@@ -294,6 +295,26 @@ def build_approval_resume_graph():
     return builder.compile()
 
 
+def build_revision_rerun_graph():
+    """Compile the revision subgraph: regenerate copy, revalidate plan & Brand Guard, then pause at approval."""
+    builder = StateGraph(MarketingWorkflowState)
+
+    builder.add_node("creative_content", _creative_content_node)
+    builder.add_node("campaign_planning", _campaign_planning_node)
+    builder.add_node("brand_guard", _brand_guard_node)
+    builder.add_node("human_approval", _human_approval_node)
+    builder.add_node("final_report", _final_report_node)
+
+    builder.add_edge(START, "creative_content")
+    builder.add_edge("creative_content", "campaign_planning")
+    builder.add_edge("campaign_planning", "brand_guard")
+    builder.add_edge("brand_guard", "human_approval")
+    builder.add_edge("human_approval", "final_report")
+    builder.add_edge("final_report", END)
+
+    return builder.compile()
+
+
 def run_marketing_workflow(
     goal_input: BusinessGoalInput,
     *,
@@ -327,13 +348,35 @@ def resume_workflow_after_approval(
         return None
 
     existing_state = dict(record["state"])
+    previous_status = str(existing_state.get("approval_status", "PENDING"))
+
     # Prevent duplicate simulated execution when an already-completed run is approved again.
     if (
         decision == "APPROVED"
         and existing_state.get("campaign_status") == "SIMULATED_COMPLETED"
-        and existing_state.get("approval_status") == "APPROVED"
+        and previous_status == "APPROVED"
         and existing_state.get("execution_output")
     ):
+        return existing_state
+
+    # Permanent rejection lock: once REJECTED, a campaign cannot be approved or resumed.
+    if previous_status == "REJECTED" and decision != "REJECTED":
+        trace = list(existing_state.get("execution_trace") or [])
+        ts = trace[-1]["timestamp"] if trace else ""
+        trace.append(
+            {
+                "stage": "Human Approval Permanently Blocked",
+                "status": "FAILED",
+                "timestamp": ts,
+                "detail": (
+                    f"action={decision}; previous_status={previous_status}; new_status=REJECTED; "
+                    f"note={feedback_note or ''}; Rejected campaigns are permanently blocked."
+                ),
+            }
+        )
+        existing_state["execution_trace"] = trace
+        if persist:
+            save_workflow_run(run_id=run_id, state=existing_state, db_path=db_path)
         return existing_state
 
     existing_state["approval_status"] = decision
@@ -347,8 +390,30 @@ def resume_workflow_after_approval(
         existing_state["feedback_to_strategy"] = ""
         existing_state["review_override_acknowledged"] = False
 
-    resume_graph = build_approval_resume_graph()
-    updated_state = dict(resume_graph.invoke(existing_state))
+    if decision == "REVISION_REQUESTED":
+        revision_graph = build_revision_rerun_graph()
+        updated_state = dict(revision_graph.invoke(existing_state))
+    else:
+        resume_graph = build_approval_resume_graph()
+        updated_state = dict(resume_graph.invoke(existing_state))
+
+    # Append structured transition audit metadata to execution_trace.
+    trace = list(updated_state.get("execution_trace") or [])
+    ts = trace[-1]["timestamp"] if trace else ""
+    trace.append(
+        {
+            "stage": "Human Approval Decision Recorded",
+            "status": "COMPLETED",
+            "timestamp": ts,
+            "detail": (
+                f"action={decision}; previous_status={previous_status}; "
+                f"new_status={updated_state.get('approval_status')}; "
+                f"note={feedback_note or ''}; "
+                f"review_override_acknowledged={bool(updated_state.get('review_override_acknowledged', False))}"
+            ),
+        }
+    )
+    updated_state["execution_trace"] = trace
 
     if persist:
         save_workflow_run(run_id=run_id, state=updated_state, db_path=db_path)

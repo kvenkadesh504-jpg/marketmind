@@ -657,3 +657,44 @@ def test_campaign_planning_service_duration_ms_and_duplicate_execution_guard(tmp
     resumed_again = resume_workflow_after_approval(run_id, "APPROVED", persist=True, db_path=db_file)
     assert resumed_again is not None
     assert len(resumed_again["execution_trace"]) == trace_len_before
+
+
+def test_brand_guard_unsupported_quality_claim_and_budget_reconciliation() -> None:
+    # Unsupported durability/quality claim without approved_claims triggers REVIEW
+    decision, reasons = evaluate_claim_safety(
+        "Unmatched durability and guaranteed quality for every order.",
+        retrieved_chunks=[],
+    )
+    assert decision == "REVIEW"
+    assert any("Unsupported claim" in r for r in reasons)
+
+    # Explicit user-supplied approved_claims allows PASS when no prohibited patterns exist
+    approved_decision, _ = evaluate_claim_safety(
+        "Freshly roasted small-batch coffee",
+        retrieved_chunks=[],
+        approved_claims=["Freshly roasted small-batch coffee"],
+    )
+    assert approved_decision == "PASS"
+
+    # Strategy budget reconciliation preserves exact total even on odd INR amounts
+    from app.agents.strategy_agent import _reconcile_channel_budgets
+
+    reconciled = _reconcile_channel_budgets(
+        [
+            {"channel": "Paid Social", "budget_inr": 4500.45, "share_pct": 45.0, "role": "Awareness"},
+            {"channel": "Search", "budget_inr": 3500.35, "share_pct": 35.0, "role": "Intent"},
+            {"channel": "Community", "budget_inr": 2000.00, "share_pct": 20.0, "role": "Organic"},
+        ],
+        10001.0,
+    )
+    assert round(sum(ch["budget_inr"] for ch in reconciled), 2) == 10001.0
+
+    # Insufficient A/B conversions clearly report INCONCLUSIVE
+    ab = _evaluate_ab_from_forecast_rows(
+        [
+            {"ad_variant": "01-A", "registrations": 8, "landing_page_visitors": 200},
+            {"ad_variant": "01-B", "registrations": 10, "landing_page_visitors": 200},
+        ]
+    )
+    assert ab["winner"] is None
+    assert "INCONCLUSIVE" in ab["assessment"]

@@ -43,7 +43,23 @@ export interface BusinessGoalInputPayload {
   brand_tone: string;
   approved_claims: string[];
   prohibited_claims: string[];
+  custom_brand_notes?: string;
+  prior_feedback?: string;
+  parent_run_id?: string | null;
   human_approval_decision: ApprovalDecision;
+}
+
+export interface ActualPerformanceEntryPayload {
+  channel: string;
+  ad_variant: string;
+  impressions: number;
+  clicks: number;
+  landing_page_visitors: number;
+  leads: number;
+  registrations: number;
+  spend: number;
+  attributed_revenue?: number | null;
+  reporting_date?: string;
 }
 
 export interface ApiPersonaProfile {

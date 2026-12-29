@@ -17,6 +17,10 @@ DEFAULT_APPROVED_CTAS: tuple[str, ...] = (
     "Register Now",
     "Request Info",
     "Contact Us",
+    "Shop Now",
+    "Explore Collection",
+    "Order Now",
+    "View Plans",
 )
 
 PROHIBITED_PATTERNS: list[tuple[re.Pattern[str], str]] = [
@@ -66,6 +70,23 @@ PROHIBITED_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     ),
 ]
 
+UNSUPPORTED_QUALITY_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(
+            r"\b(unmatched|guaranteed?|proven|certified|lifetime|superior)\s+(durability|quality|reliability|performance)\b",
+            re.IGNORECASE,
+        ),
+        "Unsupported claim: unverified durability, quality, or reliability assertion.",
+    ),
+    (
+        re.compile(
+            r"\b(longest.?lasting|100%\s+reliable|top.?rated|award.?winning|zero.?defect)\b",
+            re.IGNORECASE,
+        ),
+        "Unsupported claim: unverified quality or performance superlative.",
+    ),
+)
+
 APPROVED_CLAIM_KEYWORDS: tuple[str, ...] = (
     "beginner-friendly",
     "python",
@@ -83,6 +104,7 @@ def evaluate_claim_safety(
     *,
     retrieved_chunks: list[dict[str, Any]] | None = None,
     prohibited_claims: list[str] | None = None,
+    approved_claims: list[str] | None = None,
 ) -> tuple[BrandGuardDecision, list[str]]:
     """
     Deterministically evaluate a marketing text claim.
@@ -105,16 +127,39 @@ def evaluate_claim_safety(
                 decision = "REJECT"
                 reasons.append(f"Prohibited claim matched brief restriction: '{cleaned}'.")
 
+    for pattern, reason in UNSUPPORTED_QUALITY_PATTERNS:
+        if pattern.search(text):
+            has_explicit_evidence = bool(
+                approved_claims
+                and any(
+                    len(str(ac).strip()) >= 4 and str(ac).strip().lower() in normalized
+                    for ac in approved_claims
+                )
+            )
+            if not has_explicit_evidence:
+                if decision != "REJECT":
+                    decision = "REVIEW"
+                reasons.append(reason)
+
     if "guided practical exercises" in normalized and decision == "PASS":
         decision = "REVIEW"
-        reasons.append("Contains assumption 'guided practical exercises' pending M1 confirmation.")
+        reasons.append(
+            "Unsupported claim: 'guided practical exercises' assumption pending confirmation."
+        )
 
     # Even if RAG retrieved chunks with high similarity, prohibit treating prohibited/unapproved chunks as approval.
     if decision == "PASS" and retrieved_chunks is not None:
-        has_approved_grounding = any(kw in normalized for kw in APPROVED_CLAIM_KEYWORDS)
+        user_approved = [
+            str(ac).strip().lower()
+            for ac in (approved_claims or [])
+            if len(str(ac).strip()) >= 4
+        ]
+        has_approved_grounding = any(kw in normalized for kw in APPROVED_CLAIM_KEYWORDS) or any(
+            ac in normalized for ac in user_approved
+        )
         if not has_approved_grounding:
             decision = "REVIEW"
-            reasons.append("Claim is not backed by deterministic approved claim rules.")
+            reasons.append("Unsupported claim: claim is not backed by approved claim rules.")
 
     return decision, reasons
 
@@ -178,6 +223,7 @@ def validate_content_with_brand_guard(
     *,
     retrieved_chunks: list[dict[str, Any]] | None = None,
     prohibited_claims: list[str] | None = None,
+    approved_claims: list[str] | None = None,
 ) -> dict[str, Any]:
     """Validate creative variants for accuracy, approved CTAs, tone, A/B integrity, and prohibited claims."""
     allowed_ctas = set(approved_ctas) if approved_ctas else set(DEFAULT_APPROVED_CTAS)
@@ -218,17 +264,18 @@ def validate_content_with_brand_guard(
             text_blob,
             retrieved_chunks=effective_chunks,
             prohibited_claims=prohibited_claims,
+            approved_claims=approved_claims,
         )
 
         if cta not in allowed_ctas:
             if decision != "REJECT":
                 decision = "REVIEW"
-            reasons.append(f"CTA '{cta}' is not in the approved M2 CTA list.")
+            reasons.append(f"Unapproved CTA: '{cta}' is not in the approved CTA allowlist.")
 
         for ab_reason in ab_issues.get(ad_variant, []):
             if decision != "REJECT":
                 decision = "REVIEW"
-            reasons.append(ab_reason)
+            reasons.append(f"A/B integrity: {ab_reason}")
 
         if decision == "PASS":
             passed_count += 1

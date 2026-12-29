@@ -2,18 +2,25 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
-from app.agents.analytics_optimizer_agent import separate_forecast_and_actual_rows
+from app.agents.analytics_optimizer_agent import (
+    _evaluate_ab_from_forecast_rows,
+    compute_kpis_from_rows,
+    separate_forecast_and_actual_rows,
+)
 from app.api.deps import get_app_settings
 from app.config.settings import Settings
-from app.database.db import get_workflow_run, list_workflow_runs
+from app.database.db import get_workflow_run, list_workflow_runs, save_workflow_run
 from app.models.schemas import (
+    ActualPerformanceEntry,
     ApprovalActionRequest,
     BusinessGoalInput,
     FinalMarketingReport,
+    IterateWorkflowRequest,
     KpiSummaryItem,
     WorkflowAnalyticsResponse,
     WorkflowRunDetailResponse,
@@ -21,6 +28,7 @@ from app.models.schemas import (
     WorkflowRunSummary,
 )
 from app.orchestration.graph import resume_workflow_after_approval, run_marketing_workflow
+from app.services.pdf_report import build_report_pdf_bytes
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
 
@@ -49,6 +57,8 @@ def _state_to_detail_response(run_id: str, state: dict[str, Any]) -> WorkflowRun
         analytics_output=dict(state.get("analytics_output") or {}),
         feedback_to_strategy=str(state.get("feedback_to_strategy") or ""),
         final_report=dict(state.get("final_report") or {}),
+        actual_rows=list(state.get("actual_rows") or []),
+        parent_run_id=state.get("parent_run_id"),
         errors=list(state.get("errors") or []),
     )
 
@@ -124,21 +134,66 @@ def get_workflow_analytics(
     execution_output = state.get("execution_output") or {}
     separated = separate_forecast_and_actual_rows(execution_output.get("simulated_rows") or [])
     forecast_count = len(separated["forecast_rows"])
-    actual_count = len(separated["actual_rows"])
+    persisted_actuals = [
+        row for row in (state.get("actual_rows") or []) if row.get("data_status") == "REAL"
+    ]
+    actual_rows = persisted_actuals or separated["actual_rows"]
+    actual_count = len(actual_rows)
     duration = int(state.get("campaign_duration_days", 30))
+    total_budget = float(state.get("total_budget", 0.0))
+    target_registrations = int(state.get("target_registrations", 100))
 
     if data_status == "REAL":
+        if not actual_rows:
+            return WorkflowAnalyticsResponse(
+                run_id=run_id,
+                data_status="REAL",
+                data_label="Verified Actuals",
+                reporting_period=f"Verified Actuals (Day 1–{duration})",
+                forecast_rows_count=forecast_count,
+                actual_rows_count=0,
+                kpis=[],
+                ab_test_assessment="No verified live A/B conversion records available yet.",
+                optimization_recommendations=[],
+                feedback_to_strategy="",
+            )
+
+        real_period = f"Verified Actuals (Day 1–{duration})"
+        real_kpis = compute_kpis_from_rows(
+            actual_rows,
+            total_budget=total_budget,
+            target_registrations=target_registrations,
+            duration_days=duration,
+            reporting_period=real_period,
+            data_status="REAL",
+        )
+        real_ab = _evaluate_ab_from_forecast_rows(actual_rows)
+        real_cpl = real_kpis[4].numeric_value
+        real_roas = real_kpis[5].numeric_value
+        real_recs = [
+            f"Verified Actuals recorded across {actual_count} live row(s) — strictly separated from simulated forecasts.",
+            (
+                f"Observed ROAS is {real_roas:.2f}x from verified attributed revenue."
+                if real_roas is not None
+                else "Record verified attributed revenue to unlock live ROAS."
+            ),
+        ]
+        real_feedback = (
+            f"Verified Actuals feedback: observed CPL is ₹{real_cpl:,.2f} (target {real_kpis[4].target_display})."
+            if real_cpl is not None
+            else "Verified Actuals recorded; record registrations to compute observed CPL."
+        )
         return WorkflowAnalyticsResponse(
             run_id=run_id,
             data_status="REAL",
             data_label="Verified Actuals",
-            reporting_period=f"Verified Actuals (Day 1–{duration})",
+            reporting_period=real_period,
             forecast_rows_count=forecast_count,
             actual_rows_count=actual_count,
-            kpis=[],
-            ab_test_assessment="No verified live A/B conversion records available yet.",
-            optimization_recommendations=[],
-            feedback_to_strategy="",
+            kpis=real_kpis,
+            ab_test_assessment=str(real_ab["assessment"]),
+            optimization_recommendations=real_recs,
+            feedback_to_strategy=real_feedback,
         )
 
     analytics_output = state.get("analytics_output") or {}
@@ -182,3 +237,103 @@ def get_workflow_report(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow run not found.")
     report_data = record.get("final_report") or {}
     return FinalMarketingReport(**report_data)
+
+
+@router.get("/{run_id}/report.pdf")
+def download_workflow_report_pdf(
+    run_id: str,
+    settings: Settings = Depends(get_app_settings),
+) -> Response:
+    """Generate and stream a downloadable PDF Campaign Intelligence Report."""
+    record = get_workflow_run(run_id, db_path=settings.database_path)
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow run not found.")
+    report_data = record.get("final_report") or {}
+    pdf_bytes = build_report_pdf_bytes(report_data)
+    raw_name = str(report_data.get("business_name") or "marketmind").lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", raw_name).strip("-") or "marketmind"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{slug}-campaign-report.pdf"'},
+    )
+
+
+@router.post("/{run_id}/actuals", response_model=WorkflowAnalyticsResponse, status_code=status.HTTP_201_CREATED)
+def record_verified_actuals(
+    run_id: str,
+    entry: ActualPerformanceEntry,
+    settings: Settings = Depends(get_app_settings),
+) -> WorkflowAnalyticsResponse:
+    """Record a verified live performance row (strictly REAL, never mixed with SIMULATED forecasts)."""
+    record = get_workflow_run(run_id, db_path=settings.database_path)
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow run not found.")
+
+    state = dict(record["state"])
+    actual_rows = list(state.get("actual_rows") or [])
+    actual_rows.append(
+        {
+            "channel": entry.channel.strip(),
+            "ad_variant": entry.ad_variant.strip(),
+            "impressions": entry.impressions,
+            "clicks": entry.clicks,
+            "landing_page_visitors": entry.landing_page_visitors,
+            "leads": entry.leads,
+            "registrations": entry.registrations,
+            "spend": round(entry.spend, 2),
+            "attributed_revenue": round(entry.attributed_revenue, 2)
+            if entry.attributed_revenue is not None
+            else None,
+            "date": entry.reporting_date.strip() or "Verified Actual",
+            "data_status": "REAL",
+        }
+    )
+    state["actual_rows"] = actual_rows
+    save_workflow_run(run_id=run_id, state=state, db_path=settings.database_path)
+    return get_workflow_analytics(run_id=run_id, data_status="REAL", settings=settings)
+
+
+@router.post("/{run_id}/iterate", response_model=WorkflowRunDetailResponse, status_code=status.HTTP_201_CREATED)
+def iterate_workflow_with_feedback(
+    run_id: str,
+    body: IterateWorkflowRequest | None = None,
+    settings: Settings = Depends(get_app_settings),
+) -> WorkflowRunDetailResponse:
+    """Launch a closed-loop strategy iteration seeded with optimization feedback from an earlier run."""
+    record = get_workflow_run(run_id, db_path=settings.database_path)
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow run not found.")
+
+    prev = dict(record["state"])
+    feedback = (
+        (body.feedback_override.strip() if body and body.feedback_override else "")
+        or str(prev.get("feedback_to_strategy") or "").strip()
+        or "Re-evaluate channel split and messaging for improved CPL and conversion rate."
+    )
+    next_payload = BusinessGoalInput(
+        business_name=str(prev.get("business_name") or "Business"),
+        industry=str(prev.get("industry") or "General Business"),
+        product_or_offer=str(prev.get("product_or_offer") or "Core offer"),
+        location=str(prev.get("location") or "Target market"),
+        target_audience=str(prev.get("target_audience") or "Target audience"),
+        campaign_goal=str(prev.get("campaign_goal") or "Generate leads"),
+        campaign_duration_days=int(prev.get("campaign_duration_days", 30)),
+        total_budget=float(prev.get("total_budget", 0.0)),
+        target_registrations=int(prev.get("target_registrations", 100)),
+        primary_conversion=str(prev.get("primary_conversion") or "Completed sign-up or lead form"),
+        secondary_conversion=str(prev.get("secondary_conversion") or "General enquiry"),
+        brand_tone=str(prev.get("brand_tone") or "Professional, clear, helpful, honest"),
+        approved_claims=list(prev.get("approved_claims") or []),
+        prohibited_claims=list(prev.get("prohibited_claims") or []),
+        custom_brand_notes=str(prev.get("custom_brand_notes") or ""),
+        prior_feedback=feedback,
+        parent_run_id=run_id,
+        human_approval_decision="PENDING",
+    )
+    new_run_id, final_state = run_marketing_workflow(
+        next_payload,
+        persist=True,
+        db_path=settings.database_path,
+    )
+    return _state_to_detail_response(new_run_id, final_state)

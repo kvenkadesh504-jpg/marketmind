@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, Info, TrendingUp } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, Info, Plus, RotateCcw, TrendingUp } from 'lucide-react';
+import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
 import {
@@ -12,9 +13,11 @@ import {
   CardHeader,
   CardTitle,
   DataTable,
+  Input,
   Skeleton,
   type DataTableColumn,
 } from '@/components/ui';
+import { formatApprovalStatus, formatInrCurrency, formatWorkflowStatus } from '@/lib';
 import { marketmindApi } from '@/services/api';
 import type { ApiKpiSummaryItem, WorkflowAnalyticsResponse } from '@/types';
 
@@ -63,11 +66,28 @@ const kpiColumns: readonly DataTableColumn<ApiKpiSummaryItem>[] = [
 ];
 
 export function AnalyticsPage() {
-  const { activeRun } = useWorkflow();
+  const navigate = useNavigate();
+  const { notify } = useToast();
+  const { activeRun, runs, isRunningWorkflow, iterateWorkflow } = useWorkflow();
   const [dataStatus, setDataStatus] = useState<'SIMULATED' | 'REAL'>('SIMULATED');
   const [analytics, setAnalytics] = useState<WorkflowAnalyticsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSavingActuals, setIsSavingActuals] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Verified Actuals input state
+  const [actualChannel, setActualChannel] = useState('Paid Social');
+  const [actualVariant, setActualVariant] = useState('01-A');
+  const [actualImpressions, setActualImpressions] = useState('12000');
+  const [actualClicks, setActualClicks] = useState('380');
+  const [actualVisitors, setActualVisitors] = useState('350');
+  const [actualRegistrations, setActualRegistrations] = useState('22');
+  const [actualSpend, setActualSpend] = useState('2500');
+  const [actualRevenue, setActualRevenue] = useState('');
+
+  // Campaign comparison selectors
+  const [compareLeftId, setCompareLeftId] = useState('');
+  const [compareRightId, setCompareRightId] = useState('');
 
   useEffect(() => {
     if (!activeRun) {
@@ -99,11 +119,61 @@ export function AnalyticsPage() {
 
   const displayedAnalytics = activeRun && analytics?.run_id === activeRun.run_id ? analytics : null;
 
+  const handleRecordActuals = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!activeRun) return;
+    setIsSavingActuals(true);
+    try {
+      const rev = actualRevenue.trim() ? Number(actualRevenue) : null;
+      const updated = await marketmindApi.recordActualPerformance(activeRun.run_id, {
+        channel: actualChannel.trim() || 'Paid Social',
+        ad_variant: actualVariant.trim() || '01-A',
+        impressions: Math.max(0, Number(actualImpressions) || 0),
+        clicks: Math.max(0, Number(actualClicks) || 0),
+        landing_page_visitors: Math.max(0, Number(actualVisitors) || 0),
+        leads: Math.max(0, Number(actualRegistrations) || 0),
+        registrations: Math.max(0, Number(actualRegistrations) || 0),
+        spend: Math.max(0, Number(actualSpend) || 0),
+        attributed_revenue: rev !== null && rev >= 0 ? rev : null,
+      });
+      setAnalytics(updated);
+      notify({
+        title: 'Verified Actuals saved',
+        description: 'Live performance row persisted separately from simulated forecasts.',
+        variant: 'success',
+      });
+    } catch (err) {
+      notify({
+        title: 'Failed to save actuals',
+        description: err instanceof Error ? err.message : 'Could not save verified actuals.',
+        variant: 'error',
+      });
+    } finally {
+      setIsSavingActuals(false);
+    }
+  };
+
+  const handleIterate = async () => {
+    if (!activeRun) return;
+    const nextRun = await iterateWorkflow(activeRun.run_id);
+    if (nextRun) {
+      notify({
+        title: 'New strategy iteration created',
+        description: `${nextRun.business_name} · Review the refined strategy in Strategy Workflow.`,
+        variant: 'success',
+      });
+      void navigate('/workflow');
+    }
+  };
+
+  const leftRun = runs.find((r) => r.run_id === compareLeftId) ?? runs[0];
+  const rightRun = runs.find((r) => r.run_id === compareRightId) ?? runs[1] ?? runs[0];
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Performance"
-        description="Monitor campaign KPIs, budget-to-conversion projections, and optimization guidance with strict forecast vs. actual separation."
+        description="Monitor campaign KPIs, record verified actuals, compare campaigns, and trigger closed-loop strategy optimization."
         meta={
           activeRun ? (
             <>
@@ -218,17 +288,115 @@ export function AnalyticsPage() {
             </div>
           </div>
 
-          {displayedAnalytics.data_status === 'REAL' &&
-            displayedAnalytics.actual_rows_count === 0 && (
-              <div className="flex items-start gap-2.5 rounded-[6px] border border-deep-blue bg-surface-elevated/70 px-4 py-3 text-xs text-text-secondary">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-cobalt" aria-hidden="true" />
-                <span>
-                  No verified live ad-platform results are connected yet. MarketMind AI operates in{' '}
-                  <strong>simulation-only mode</strong> so estimated forecasts are never mixed with
-                  real performance data.
-                </span>
-              </div>
-            )}
+          {displayedAnalytics.data_status === 'REAL' && (
+            <>
+              {displayedAnalytics.actual_rows_count === 0 && (
+                <div className="flex items-start gap-2.5 rounded-[6px] border border-deep-blue bg-surface-elevated/70 px-4 py-3 text-xs text-text-secondary">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-cobalt" aria-hidden="true" />
+                  <span>
+                    No verified live results recorded yet. Log observed campaign metrics below to
+                    compute live KPIs and ROAS separately from simulated forecasts.
+                  </span>
+                </div>
+              )}
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Record Verified Actuals</CardTitle>
+                  <CardDescription>
+                    Enter real observed campaign metrics from external ad platforms to calculate
+                    verified CPL, CTR, CVR, and ROAS.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form
+                    onSubmit={(e) => void handleRecordActuals(e)}
+                    className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+                  >
+                    <Input
+                      label="Channel"
+                      value={actualChannel}
+                      onChange={(e) => setActualChannel(e.target.value)}
+                      required
+                    />
+                    <Input
+                      label="Ad Variant"
+                      value={actualVariant}
+                      onChange={(e) => setActualVariant(e.target.value)}
+                      required
+                    />
+                    <Input
+                      label="Impressions"
+                      type="number"
+                      min={0}
+                      monospace
+                      value={actualImpressions}
+                      onChange={(e) => setActualImpressions(e.target.value)}
+                      required
+                    />
+                    <Input
+                      label="Clicks"
+                      type="number"
+                      min={0}
+                      monospace
+                      value={actualClicks}
+                      onChange={(e) => setActualClicks(e.target.value)}
+                      required
+                    />
+                    <Input
+                      label="Landing Visitors"
+                      type="number"
+                      min={0}
+                      monospace
+                      value={actualVisitors}
+                      onChange={(e) => setActualVisitors(e.target.value)}
+                      required
+                    />
+                    <Input
+                      label="Conversions"
+                      type="number"
+                      min={0}
+                      monospace
+                      value={actualRegistrations}
+                      onChange={(e) => setActualRegistrations(e.target.value)}
+                      required
+                    />
+                    <Input
+                      label="Spend (₹)"
+                      type="number"
+                      min={0}
+                      step={50}
+                      monospace
+                      value={actualSpend}
+                      onChange={(e) => setActualSpend(e.target.value)}
+                      required
+                    />
+                    <Input
+                      label="Attributed Revenue (₹, optional)"
+                      type="number"
+                      min={0}
+                      step={100}
+                      placeholder="Leave blank if unset"
+                      monospace
+                      value={actualRevenue}
+                      onChange={(e) => setActualRevenue(e.target.value)}
+                    />
+                    <div className="sm:col-span-2 lg:col-span-4 flex justify-end pt-1">
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        isLoading={isSavingActuals}
+                        leftIcon={<Plus className="h-3.5 w-3.5" />}
+                      >
+                        Save Verified Actuals
+                      </Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+            </>
+          )}
 
           {displayedAnalytics.data_status === 'SIMULATED' && (
             <Suspense fallback={<Skeleton className="h-60" />}>
@@ -259,14 +427,29 @@ export function AnalyticsPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <TrendingUp className="h-4 w-4 text-cobalt" aria-hidden="true" />
-                  <CardTitle className="text-base">Optimization &amp; A/B Guardrails</CardTitle>
+                  <CardTitle className="text-base">
+                    Optimization &amp; Closed-Loop Feedback
+                  </CardTitle>
                 </div>
-                <Link
-                  to="/optimization"
-                  className="text-xs font-medium text-cobalt hover:underline"
-                >
-                  Open Optimization Center →
-                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeRun.feedback_to_strategy && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      isLoading={isRunningWorkflow}
+                      leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                      onClick={() => void handleIterate()}
+                    >
+                      Re-run Strategy with Feedback
+                    </Button>
+                  )}
+                  <Link
+                    to="/optimization"
+                    className="text-xs font-medium text-cobalt hover:underline"
+                  >
+                    Open Optimization Center →
+                  </Link>
+                </div>
               </div>
               <CardDescription>{displayedAnalytics.ab_test_assessment}</CardDescription>
             </CardHeader>
@@ -288,6 +471,119 @@ export function AnalyticsPage() {
               </CardContent>
             )}
           </Card>
+
+          {runs.length >= 2 && leftRun && rightRun && (
+            <Card>
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-base">Compare Campaigns</CardTitle>
+                    <CardDescription>
+                      Compare saved campaign plans side-by-side across budget, duration, and
+                      governance status.
+                    </CardDescription>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label="Select first campaign to compare"
+                      value={leftRun.run_id}
+                      onChange={(e) => setCompareLeftId(e.target.value)}
+                      className="h-8 rounded-[4px] border border-deep-blue bg-surface px-2.5 text-xs text-text-primary"
+                    >
+                      {runs.map((r) => (
+                        <option key={`left-${r.run_id}`} value={r.run_id}>
+                          {r.business_name} ({formatInrCurrency(r.total_budget)})
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-xs text-text-muted">vs</span>
+                    <select
+                      aria-label="Select second campaign to compare"
+                      value={rightRun.run_id}
+                      onChange={(e) => setCompareRightId(e.target.value)}
+                      className="h-8 rounded-[4px] border border-deep-blue bg-surface px-2.5 text-xs text-text-primary"
+                    >
+                      {runs.map((r) => (
+                        <option key={`right-${r.run_id}`} value={r.run_id}>
+                          {r.business_name} ({formatInrCurrency(r.total_budget)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto rounded-[5px] border border-deep-blue">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead className="border-b border-deep-blue bg-surface-elevated/70">
+                      <tr>
+                        <th className="px-4 py-2.5 font-semibold uppercase tracking-[0.06em] text-text-secondary">
+                          Dimension
+                        </th>
+                        <th className="px-4 py-2.5 font-semibold text-text-primary">
+                          {leftRun.business_name}
+                        </th>
+                        <th className="px-4 py-2.5 font-semibold text-text-primary">
+                          {rightRun.business_name}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-deep-blue/75">
+                      <tr>
+                        <td className="px-4 py-2.5 text-text-muted">Campaign Goal</td>
+                        <td className="px-4 py-2.5 text-text-primary">{leftRun.campaign_goal}</td>
+                        <td className="px-4 py-2.5 text-text-primary">{rightRun.campaign_goal}</td>
+                      </tr>
+                      <tr>
+                        <td className="px-4 py-2.5 text-text-muted">Proposed Budget</td>
+                        <td className="px-4 py-2.5 font-mono text-text-primary">
+                          {formatInrCurrency(leftRun.total_budget)}
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-text-primary">
+                          {formatInrCurrency(rightRun.total_budget)}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="px-4 py-2.5 text-text-muted">Duration</td>
+                        <td className="px-4 py-2.5 font-mono text-text-primary">
+                          {leftRun.campaign_duration_days} days
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-text-primary">
+                          {rightRun.campaign_duration_days} days
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="px-4 py-2.5 text-text-muted">Approval Status</td>
+                        <td className="px-4 py-2.5">
+                          <Badge variant="neutral">
+                            {formatApprovalStatus(leftRun.approval_status)}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <Badge variant="neutral">
+                            {formatApprovalStatus(rightRun.approval_status)}
+                          </Badge>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="px-4 py-2.5 text-text-muted">Workflow Status</td>
+                        <td className="px-4 py-2.5">
+                          <Badge variant="info">
+                            {formatWorkflowStatus(leftRun.workflow_status)}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <Badge variant="info">
+                            {formatWorkflowStatus(rightRun.workflow_status)}
+                          </Badge>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </>
       ) : null}
     </div>

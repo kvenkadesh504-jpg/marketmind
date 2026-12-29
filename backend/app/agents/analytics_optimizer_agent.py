@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -41,7 +41,7 @@ def evaluate_ab_test_result(
             "has_sufficient_data": False,
             "winner": None,
             "assessment": (
-                f"Single-variable test {pair_id}: winner NOT declared yet per insufficient-data guardrail "
+                f"INCONCLUSIVE — Single-variable test {pair_id}: winner NOT declared yet per insufficient-data guardrail "
                 f"(requires >= {min_conversions_per_variant} conversions per variant; "
                 f"observed A={conversions_a}, B={conversions_b})."
             ),
@@ -55,7 +55,7 @@ def evaluate_ab_test_result(
             "has_sufficient_data": True,
             "winner": None,
             "assessment": (
-                f"Single-variable test {pair_id}: sample threshold met, but lift is below decision threshold; "
+                f"INCONCLUSIVE — Single-variable test {pair_id}: sample threshold met, but lift is below decision threshold; "
                 "winner NOT declared."
             ),
         }
@@ -93,7 +93,7 @@ def _evaluate_ab_from_forecast_rows(rows: list[dict[str, Any]]) -> dict[str, Any
                 "has_sufficient_data": False,
                 "winner": None,
                 "assessment": (
-                    "Single-variable test AB-01: winner NOT declared yet "
+                    "INCONCLUSIVE — Single-variable test AB-01: winner NOT declared yet "
                     f"(requires both A and B variant rows with >= {MINIMUM_AB_CONVERSIONS_PER_VARIANT} "
                     f"conversions each; observed variants={variant_ids or 'none'})."
                 ),
@@ -123,22 +123,16 @@ def separate_forecast_and_actual_rows(
     }
 
 
-def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
-    """
-    Compute deterministic KPIs with numerator, denominator, formula, and reporting period,
-    then optionally synthesize advisory narrative via centralized LLMGateway.
-    """
-    execution_output = state.get("execution_output") or {}
-    raw_rows = execution_output.get("simulated_rows", [])
-    separated = separate_forecast_and_actual_rows(raw_rows)
-    rows = separated["forecast_rows"]
-    actual_rows = separated["actual_rows"]
-
-    duration_days = int(state.get("campaign_duration_days", 30))
-    target_registrations = int(state.get("target_registrations", 100))
-    total_budget = float(state.get("total_budget", 0.0))
-    reporting_period = f"Forecast Period (Day 1–{duration_days})"
-
+def compute_kpis_from_rows(
+    rows: list[dict[str, Any]],
+    *,
+    total_budget: float,
+    target_registrations: int,
+    duration_days: int,
+    reporting_period: str,
+    data_status: Literal["SIMULATED", "REAL"],
+) -> list[KpiSummaryItem]:
+    """Compute standardized KPI items from either strictly SIMULATED or strictly REAL rows."""
     impressions = sum(int(r.get("impressions", 0)) for r in rows)
     clicks = sum(int(r.get("clicks", 0)) for r in rows)
     visitors = sum(int(r.get("landing_page_visitors", 0)) for r in rows)
@@ -158,7 +152,16 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
     cpl = (spend / registrations) if registrations > 0 else None
     roas = (attributed_revenue / spend) if (attributed_revenue is not None and spend > 0) else None
 
-    kpis = [
+    assumed_cvr = 0.05
+    target_cpl = (total_budget / target_registrations) if (total_budget > 0 and target_registrations > 0) else None
+    target_clicks_needed = (target_registrations / assumed_cvr) if target_registrations > 0 else 0.0
+    target_cpc = (total_budget / target_clicks_needed) if (total_budget > 0 and target_clicks_needed > 0) else None
+    cpl_target_display = f"₹{target_cpl:,.2f}" if target_cpl is not None else "Not set"
+    cpc_target_display = (
+        f"≤ ₹{target_cpc:,.2f} (at 5% assumed CVR)" if target_cpc is not None else "Not set"
+    )
+
+    return [
         KpiSummaryItem(
             kpi_name="Registrations",
             value_display=f"{registrations:,}",
@@ -168,7 +171,7 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
             formula="Completed forms, one per email",
             target_display=f"{target_registrations} in {duration_days} days",
             reporting_period=reporting_period,
-            data_status="SIMULATED",
+            data_status=data_status,
         ),
         KpiSummaryItem(
             kpi_name="CTR",
@@ -179,7 +182,7 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
             formula="Ad clicks ÷ impressions × 100",
             target_display="3.00%",
             reporting_period=reporting_period,
-            data_status="SIMULATED",
+            data_status=data_status,
         ),
         KpiSummaryItem(
             kpi_name="CPC",
@@ -188,9 +191,9 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
             numerator=spend,
             denominator=float(clicks),
             formula="Campaign spend ÷ clicks",
-            target_display="≤ ₹2.50 (paid-only cap at 5% CVR)",
+            target_display=cpc_target_display,
             reporting_period=reporting_period,
-            data_status="SIMULATED",
+            data_status=data_status,
         ),
         KpiSummaryItem(
             kpi_name="Conversion Rate",
@@ -199,9 +202,9 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
             numerator=float(registrations),
             denominator=float(visitors),
             formula="Registrations ÷ landing-page visitors × 100",
-            target_display="5.00%",
+            target_display="5.00% (planning assumption)",
             reporting_period=reporting_period,
-            data_status="SIMULATED",
+            data_status=data_status,
         ),
         KpiSummaryItem(
             kpi_name="Cost per Registration (CPL)",
@@ -210,9 +213,9 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
             numerator=spend,
             denominator=float(registrations),
             formula="Campaign spend ÷ registrations",
-            target_display="₹50.00",
+            target_display=cpl_target_display,
             reporting_period=reporting_period,
-            data_status="SIMULATED",
+            data_status=data_status,
         ),
         KpiSummaryItem(
             kpi_name="ROAS",
@@ -223,9 +226,38 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
             formula="Attributed revenue ÷ ad spend",
             target_display="Not set until revenue data exists",
             reporting_period=reporting_period,
-            data_status="SIMULATED",
+            data_status=data_status,
         ),
     ]
+
+
+def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
+    """
+    Compute deterministic KPIs with numerator, denominator, formula, and reporting period,
+    then optionally synthesize advisory narrative via centralized LLMGateway.
+    """
+    execution_output = state.get("execution_output") or {}
+    raw_rows = execution_output.get("simulated_rows", [])
+    separated = separate_forecast_and_actual_rows(raw_rows)
+    rows = separated["forecast_rows"]
+    actual_rows = separated["actual_rows"]
+
+    duration_days = int(state.get("campaign_duration_days", 30))
+    target_registrations = int(state.get("target_registrations", 100))
+    total_budget = float(state.get("total_budget", 0.0))
+    reporting_period = f"Forecast Period (Day 1–{duration_days})"
+
+    kpis = compute_kpis_from_rows(
+        rows,
+        total_budget=total_budget,
+        target_registrations=target_registrations,
+        duration_days=duration_days,
+        reporting_period=reporting_period,
+        data_status="SIMULATED",
+    )
+    registrations = int(kpis[0].numeric_value or 0)
+    cpl = kpis[4].numeric_value
+    cpl_target_display = kpis[4].target_display
 
     ab_evaluation = _evaluate_ab_from_forecast_rows(rows)
 
@@ -239,7 +271,8 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
             "Keep Forecast / Estimated Results strictly separated from Verified Actuals.",
         ]
         feedback = (
-            f"Forecast / Estimated Results feedback to Strategy: Estimated CPL is ₹{cpl:,.2f} (target ₹50.00). "
+            f"Forecast / Estimated Results feedback to Strategy: Estimated CPL is ₹{cpl:,.2f} "
+            f"(target {cpl_target_display}). "
             "Shift marginal budget toward organic community & consented email channels while tightening Search keyword intent."
             if cpl is not None
             else "Forecast / Estimated Results feedback to Strategy: Insufficient estimated clicks to compute CPL."

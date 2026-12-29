@@ -1,4 +1,6 @@
+import { APP_ENV } from '@/lib/env';
 import type {
+  ActualPerformanceEntryPayload,
   ApiFinalMarketingReport,
   ApprovalActionRequest,
   BusinessGoalInputPayload,
@@ -63,5 +65,39 @@ export const marketmindApi = {
     return apiRequest<ApiFinalMarketingReport>(`/workflows/${encodeURIComponent(runId)}/report`, {
       signal,
     });
+  },
+
+  async downloadWorkflowReportPdf(runId: string): Promise<Blob> {
+    const response = await fetch(
+      `${APP_ENV.apiBaseUrl}/workflows/${encodeURIComponent(runId)}/report.pdf`,
+    );
+    if (!response.ok) {
+      throw new Error(`Failed to generate PDF report (HTTP ${response.status}).`);
+    }
+    return response.blob();
+  },
+
+  recordActualPerformance(
+    runId: string,
+    entry: ActualPerformanceEntryPayload,
+  ): Promise<WorkflowAnalyticsResponse> {
+    return apiRequest<WorkflowAnalyticsResponse>(
+      `/workflows/${encodeURIComponent(runId)}/actuals`,
+      {
+        method: 'POST',
+        body: entry,
+      },
+    );
+  },
+
+  iterateWorkflow(runId: string, feedbackOverride?: string): Promise<WorkflowRunDetailResponse> {
+    return apiRequest<WorkflowRunDetailResponse>(
+      `/workflows/${encodeURIComponent(runId)}/iterate`,
+      {
+        method: 'POST',
+        body: feedbackOverride ? { feedback_override: feedbackOverride } : {},
+        timeoutMs: 45000,
+      },
+    );
   },
 };

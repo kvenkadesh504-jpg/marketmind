@@ -57,6 +57,7 @@ export function ReportsHistoryPage() {
     data: ApiFinalMarketingReport;
   } | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [loadingRunId, setLoadingRunId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -146,6 +147,37 @@ export function ReportsHistoryPage() {
     });
   };
 
+  const handleDownloadPdf = async () => {
+    if (!activeRun || !report) return;
+    setIsDownloadingPdf(true);
+    try {
+      const blob = await marketmindApi.downloadWorkflowReportPdf(activeRun.run_id);
+      const slug = report.business_name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${slug || 'marketmind'}-campaign-report.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      notify({
+        title: 'PDF downloaded',
+        description: 'Saved Campaign Intelligence Report as PDF.',
+        variant: 'success',
+      });
+    } catch (err) {
+      notify({
+        title: 'PDF export failed',
+        description: err instanceof Error ? err.message : 'Unable to download PDF report.',
+        variant: 'error',
+      });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
   const runColumns: readonly DataTableColumn<WorkflowRunSummary>[] = [
     {
       key: 'business',
@@ -224,6 +256,15 @@ export function ReportsHistoryPage() {
           <div className="flex flex-wrap items-center gap-2">
             {report && (
               <>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  isLoading={isDownloadingPdf}
+                  leftIcon={<Download className="h-3.5 w-3.5" />}
+                  onClick={() => void handleDownloadPdf()}
+                >
+                  Download PDF
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"

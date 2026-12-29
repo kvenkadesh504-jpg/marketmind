@@ -38,6 +38,7 @@ const BLANK_INPUT: BusinessGoalInputPayload = {
   brand_tone: 'Professional, clear, helpful, honest',
   approved_claims: [],
   prohibited_claims: DEFAULT_PROHIBITED_CLAIMS,
+  custom_brand_notes: '',
   human_approval_decision: 'PENDING',
 };
 
@@ -54,6 +55,7 @@ export function CampaignBriefForm() {
   const [formState, setFormState] = useState<BusinessGoalInputPayload>(BLANK_INPUT);
   const [approvedText, setApprovedText] = useState('');
   const [prohibitedText, setProhibitedText] = useState(DEFAULT_PROHIBITED_CLAIMS.join('\n'));
+  const [customNotes, setCustomNotes] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [lastCreated, setLastCreated] = useState<{
@@ -74,6 +76,7 @@ export function CampaignBriefForm() {
     setFormState(BLANK_INPUT);
     setApprovedText('');
     setProhibitedText(DEFAULT_PROHIBITED_CLAIMS.join('\n'));
+    setCustomNotes('');
     setValidationError(null);
     setLastCreated(null);
   };
@@ -93,6 +96,7 @@ export function CampaignBriefForm() {
       secondary_conversion: formState.secondary_conversion.trim() || 'General enquiry',
       approved_claims: parseListInput(approvedText),
       prohibited_claims: parseListInput(prohibitedText),
+      custom_brand_notes: customNotes.trim(),
     };
 
     if (
@@ -350,6 +354,39 @@ export function CampaignBriefForm() {
                     rows={3}
                     value={prohibitedText}
                     onChange={(e) => setProhibitedText(e.target.value)}
+                    className="w-full rounded-[4px] border border-[var(--mm-border-strong)] bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5 md:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="brief-custom-notes"
+                      className="text-xs font-medium text-text-secondary"
+                    >
+                      Custom brand guide or verified competitor notes (optional)
+                    </label>
+                    <label className="cursor-pointer text-[11px] font-medium text-cobalt hover:underline">
+                      Load .txt / .md file
+                      <input
+                        type="file"
+                        accept=".txt,.md,text/plain,text/markdown"
+                        className="sr-only"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          void file
+                            .text()
+                            .then((content) => setCustomNotes(content.slice(0, 4000)));
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <textarea
+                    id="brief-custom-notes"
+                    rows={3}
+                    value={customNotes}
+                    onChange={(e) => setCustomNotes(e.target.value)}
+                    placeholder="Paste brand voice rules, verified product facts, or competitor observations for this business..."
                     className="w-full rounded-[4px] border border-[var(--mm-border-strong)] bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20"
                   />
                 </div>

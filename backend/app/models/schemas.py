@@ -33,7 +33,31 @@ class BusinessGoalInput(BaseModel):
     brand_tone: str = Field(min_length=1)
     approved_claims: list[str]
     prohibited_claims: list[str]
+    custom_brand_notes: str = ""
+    prior_feedback: str = ""
+    parent_run_id: str | None = None
     human_approval_decision: ApprovalDecision = "APPROVED"
+
+
+class ActualPerformanceEntry(BaseModel):
+    """Verified live campaign row entered by a user after external campaign execution."""
+
+    channel: str = Field(min_length=1)
+    ad_variant: str = Field(default="01-A", min_length=1)
+    impressions: int = Field(ge=0)
+    clicks: int = Field(ge=0)
+    landing_page_visitors: int = Field(ge=0)
+    leads: int = Field(ge=0, default=0)
+    registrations: int = Field(ge=0)
+    spend: float = Field(ge=0.0)
+    attributed_revenue: float | None = Field(default=None, ge=0.0)
+    reporting_date: str = Field(default="")
+
+
+class IterateWorkflowRequest(BaseModel):
+    """Optional overrides when launching a closed-loop strategy iteration."""
+
+    feedback_override: str | None = Field(default=None, max_length=2000)
 
 
 class CompetitorProfile(BaseModel):
@@ -252,6 +276,9 @@ class BusinessGoalTemplate(BaseModel):
     brand_tone: str = "Professional, clear, helpful, honest"
     approved_claims: list[str] = Field(default_factory=list)
     prohibited_claims: list[str] = Field(default_factory=list)
+    custom_brand_notes: str = ""
+    prior_feedback: str = ""
+    parent_run_id: str | None = None
     human_approval_decision: ApprovalDecision = "PENDING"
 
 
@@ -310,6 +337,8 @@ class WorkflowRunDetailResponse(BaseModel):
     analytics_output: dict[str, object]
     feedback_to_strategy: str
     final_report: dict[str, object]
+    actual_rows: list[dict[str, object]] = Field(default_factory=list)
+    parent_run_id: str | None = None
     errors: list[str]
 
 

@@ -142,16 +142,17 @@ def test_human_approval_checkpoint_resume_and_reblock(api_client: TestClient) ->
     assert start_resp.status_code == 201
     run_id = start_resp.json()["run_id"]
     assert start_resp.json()["execution_output"] == {}
+    assert "PRE-APPROVAL STRATEGY SUMMARY" in start_resp.json()["final_report"]["executive_summary"]
 
-    # Reject first: must remain blocked
-    reject_resp = api_client.post(
+    # Request revision: reruns Creative Content + Planning + Brand Guard, stays blocked
+    rev_resp = api_client.post(
         f"/api/v1/workflows/{run_id}/approval",
-        json={"decision": "REJECTED", "feedback_note": "Hold for creative review"},
+        json={"decision": "REVISION_REQUESTED", "feedback_note": "Refine copy for review"},
     )
-    assert reject_resp.status_code == 200
-    assert reject_resp.json()["workflow_status"] == "AWAITING_HUMAN_APPROVAL"
-    assert reject_resp.json()["campaign_status"] == "PAUSED_REJECTED"
-    assert reject_resp.json()["execution_output"] == {}
+    assert rev_resp.status_code == 200
+    assert rev_resp.json()["workflow_status"] == "AWAITING_HUMAN_APPROVAL"
+    assert rev_resp.json()["campaign_status"] == "PAUSED_REVISION_REQUESTED"
+    assert rev_resp.json()["execution_output"] == {}
 
     # Approve: executes downstream Campaign Execution & Analytics via LangGraph
     approve_resp = api_client.post(
@@ -164,6 +165,37 @@ def test_human_approval_checkpoint_resume_and_reblock(api_client: TestClient) ->
     assert approved["campaign_status"] == "SIMULATED_COMPLETED"
     assert len(approved["execution_output"]["simulated_rows"]) == 3
     assert len(approved["analytics_output"]["kpis"]) == 6
+    assert "FINAL EXECUTIVE ANALYTICS REPORT" in approved["final_report"]["executive_summary"]
+
+
+def test_rejected_campaign_is_permanently_blocked(api_client: TestClient) -> None:
+    payload = {**CODEUP_DEFAULT_INPUT.model_dump(), "human_approval_decision": "PENDING"}
+    start_resp = api_client.post("/api/v1/workflows/run", json=payload)
+    assert start_resp.status_code == 201
+    run_id = start_resp.json()["run_id"]
+
+    reject_resp = api_client.post(
+        f"/api/v1/workflows/{run_id}/approval",
+        json={"decision": "REJECTED", "feedback_note": "Rejected permanently"},
+    )
+    assert reject_resp.status_code == 200
+    assert reject_resp.json()["campaign_status"] == "PAUSED_REJECTED"
+    assert reject_resp.json()["execution_output"] == {}
+
+    # Attempting to approve after REJECTED must remain permanently blocked
+    override_resp = api_client.post(
+        f"/api/v1/workflows/{run_id}/approval",
+        json={"decision": "APPROVED", "feedback_note": "Attempt override"},
+    )
+    assert override_resp.status_code == 200
+    blocked = override_resp.json()
+    assert blocked["approval_status"] == "REJECTED"
+    assert blocked["campaign_status"] == "PAUSED_REJECTED"
+    assert blocked["execution_output"] == {}
+    assert any(
+        e["stage"] == "Human Approval Permanently Blocked"
+        for e in blocked["execution_trace"]
+    )
 
 
 def test_workflow_validation_and_404(api_client: TestClient) -> None:
@@ -174,3 +206,108 @@ def test_workflow_validation_and_404(api_client: TestClient) -> None:
     resp_404 = api_client.get("/api/v1/workflows/run_does_not_exist")
     assert resp_404.status_code == 404
     assert resp_404.json()["detail"] == "Workflow run not found."
+
+
+def test_actuals_entry_computes_real_roas_without_mixing_simulated(
+    api_client: TestClient,
+) -> None:
+    payload = {
+        **CODEUP_DEFAULT_INPUT.model_dump(),
+        "approval_decision": "APPROVED",
+        "approval_feedback": "Approved for live tracking test",
+    }
+    run_resp = api_client.post("/api/v1/workflows/run", json=payload)
+    assert run_resp.status_code == 201
+    run_id = run_resp.json()["run_id"]
+
+    # Simulated analytics remain SIMULATED and ROAS is None when no revenue is attributed
+    sim_resp = api_client.get(
+        f"/api/v1/workflows/{run_id}/analytics?data_status=SIMULATED"
+    )
+    assert sim_resp.status_code == 200
+    sim_data = sim_resp.json()
+    assert sim_data["data_status"] == "SIMULATED"
+    assert sim_data["actual_rows_count"] == 0
+
+    # Record verified actuals
+    actual_entry = {
+        "channel": "Instagram Reels",
+        "ad_variant": "01-A",
+        "impressions": 10000,
+        "clicks": 350,
+        "landing_page_visitors": 280,
+        "leads": 60,
+        "registrations": 42,
+        "spend": 2500.0,
+        "attributed_revenue": 12500.0,
+        "reporting_date": "2026-12-29",
+    }
+    post_resp = api_client.post(
+        f"/api/v1/workflows/{run_id}/actuals", json=actual_entry
+    )
+    assert post_resp.status_code == 201
+    real_data = post_resp.json()
+    assert real_data["data_status"] == "REAL"
+    assert real_data["actual_rows_count"] == 1
+    roas_kpi = next(k for k in real_data["kpis"] if k["kpi_name"] == "ROAS")
+    assert roas_kpi["numeric_value"] == 5.0
+    assert roas_kpi["data_status"] == "REAL"
+
+    # Simulated analytics must remain untouched after recording actuals
+    sim_after = api_client.get(
+        f"/api/v1/workflows/{run_id}/analytics?data_status=SIMULATED"
+    )
+    assert sim_after.status_code == 200
+    assert sim_after.json()["kpis"] == sim_data["kpis"]
+
+
+def test_iterate_workflow_seeds_closed_loop_run_with_prior_feedback(
+    api_client: TestClient,
+) -> None:
+    payload = {
+        **CODEUP_DEFAULT_INPUT.model_dump(),
+        "approval_decision": "APPROVED",
+    }
+    run_resp = api_client.post("/api/v1/workflows/run", json=payload)
+    assert run_resp.status_code == 201
+    parent_run_id = run_resp.json()["run_id"]
+
+    feedback_text = "Shift 20% budget from YouTube Shorts to Instagram Reels Variant B"
+    iter_resp = api_client.post(
+        f"/api/v1/workflows/{parent_run_id}/iterate",
+        json={"feedback_override": feedback_text},
+    )
+    assert iter_resp.status_code == 201
+    child = iter_resp.json()
+    assert child["parent_run_id"] == parent_run_id
+    assert child["approval_status"] == "PENDING"
+    assert feedback_text in child["strategy_output"]["positioning_statement"]
+
+
+def test_custom_brand_notes_passed_without_leaking_to_other_runs(
+    api_client: TestClient,
+) -> None:
+    custom_note = "Always highlight weekend mentor office hours in Chennai."
+    payload = {
+        **CODEUP_DEFAULT_INPUT.model_dump(),
+        "custom_brand_notes": custom_note,
+    }
+    run_resp = api_client.post("/api/v1/workflows/run", json=payload)
+    assert run_resp.status_code == 201
+
+    # Second run for another business without custom_brand_notes must not see the first run's note
+    other_payload = {
+        **CODEUP_DEFAULT_INPUT.model_dump(),
+        "business_name": "FreshLeaf Organics",
+        "industry": "Retail",
+        "product_or_offer": "Organic cold-pressed juices",
+        "location": "Bengaluru",
+        "custom_brand_notes": "",
+    }
+    other_resp = api_client.post("/api/v1/workflows/run", json=other_payload)
+    assert other_resp.status_code == 201
+    other_detail = other_resp.json()
+    assert custom_note not in str(other_detail["customer_output"])
+    assert custom_note not in str(other_detail["strategy_output"])
+    assert custom_note not in str(other_detail["content_output"])
+

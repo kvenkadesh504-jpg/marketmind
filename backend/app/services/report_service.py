@@ -47,11 +47,19 @@ def build_final_marketing_report(state: dict[str, Any]) -> dict[str, Any]:
     elif review_override_acknowledged:
         summary_suffix = " REVIEW override acknowledged by explicit Human Approval."
 
-    executive_summary = (
-        f"Campaign Intelligence Report for {business_name} ({location}): "
-        f"Planned {duration_days}-day Campaign Preview targeting '{campaign_goal}' on ₹{total_budget:,.0f}. "
-        f"Brand Guard status: {brand_guard_status}. Human Approval status: {approval_status}.{summary_suffix}"
-    )
+    if approval_status != "APPROVED" or brand_guard_status == "REJECT" or not kpis:
+        executive_summary = (
+            f"PRE-APPROVAL STRATEGY SUMMARY for {business_name} ({location}): "
+            f"Planned {duration_days}-day campaign targeting '{campaign_goal}' on ₹{total_budget:,.0f}. "
+            f"Brand Guard: {brand_guard_status}. Human Approval: {approval_status}.{summary_suffix} "
+            "Planning preview only — final executive analytics report awaits approval, simulation, and analytics."
+        )
+    else:
+        executive_summary = (
+            f"FINAL EXECUTIVE ANALYTICS REPORT for {business_name} ({location}): "
+            f"Completed {duration_days}-day Campaign Preview targeting '{campaign_goal}' on ₹{total_budget:,.0f}. "
+            f"Brand Guard: {brand_guard_status}. Human Approval: {approval_status}.{summary_suffix}"
+        )
 
     report = FinalMarketingReport(
         data_label="Campaign Intelligence Report",

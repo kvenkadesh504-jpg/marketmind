@@ -61,7 +61,8 @@ const PIPELINE_NODES: readonly WorkflowNodeDef[] = [
     stageName: 'Customer Intelligence Agent',
     label: '2. Customer Intelligence',
     kind: 'AI Agent',
-    description: 'Learner personas, objections, and RAG-grounded messaging.',
+    description:
+      'Customer personas, shopping preferences, purchase objections, and RAG-grounded messaging.',
     getOutput: (r) => r.customer_output,
   },
   {
@@ -161,18 +162,50 @@ function resolveNodeStatus(
 
   const matches = run.execution_trace.filter((e) => e.stage === node.stageName);
   const latest = matches[matches.length - 1];
+  const guardRejected = run.brand_guard_output?.overall_status === 'REJECT';
+  const approvalRejected = run.approval_status === 'REJECTED';
 
-  if (node.id === 'brand_guard' && run.brand_guard_output?.overall_status === 'REJECT') {
-    return 'Rejected';
+  if (latest?.status === 'FAILED') {
+    return 'Failed';
   }
+
+  if (node.id === 'brand_guard') {
+    if (guardRejected) return 'Rejected';
+    if (latest) return 'Completed';
+    return 'Pending';
+  }
+
   if (node.id === 'human_approval') {
-    if (run.brand_guard_output?.overall_status === 'REJECT') return 'Rejected';
-    if (run.approval_status === 'REJECTED') return 'Rejected';
+    if (guardRejected || approvalRejected) return 'Rejected';
     if (run.approval_status === 'APPROVED') return 'Completed';
     return 'Waiting for Approval';
   }
+
+  if (node.id === 'execution' || node.id === 'analytics' || node.id === 'report') {
+    if (guardRejected || approvalRejected) return 'Rejected';
+    if (run.approval_status !== 'APPROVED') return 'Waiting for Approval';
+    if (node.id === 'execution') {
+      const hasSim = (run.execution_output?.simulated_rows?.length ?? 0) > 0;
+      return latest && hasSim ? 'Completed' : 'Pending';
+    }
+    if (node.id === 'analytics') {
+      const hasKpis = (run.analytics_output?.kpis?.length ?? 0) > 0;
+      return latest && hasKpis ? 'Completed' : 'Pending';
+    }
+    // Stage 10 (Final Executive Report) is only Completed after execution & analytics finish.
+    const execTrace = run.execution_trace.find((e) => e.stage === 'Campaign Execution Agent');
+    const analyticsTrace = run.execution_trace.find(
+      (e) => e.stage === 'Analytics & Optimization Agent',
+    );
+    if (execTrace?.status === 'FAILED' || analyticsTrace?.status === 'FAILED') {
+      return 'Failed';
+    }
+    const execDone = Boolean(execTrace) && (run.execution_output?.simulated_rows?.length ?? 0) > 0;
+    const analyticsDone = Boolean(analyticsTrace) && (run.analytics_output?.kpis?.length ?? 0) > 0;
+    return latest && execDone && analyticsDone ? 'Completed' : 'Waiting for Approval';
+  }
+
   if (latest) {
-    if (latest.status === 'FAILED') return 'Failed';
     return 'Completed';
   }
   if (
@@ -182,16 +215,21 @@ function resolveNodeStatus(
   ) {
     return 'Completed';
   }
-  if (
-    (node.id === 'execution' || node.id === 'analytics') &&
-    run.brand_guard_output?.overall_status === 'REJECT'
-  ) {
-    return 'Rejected';
-  }
-  if ((node.id === 'execution' || node.id === 'analytics') && run.approval_status !== 'APPROVED') {
-    return 'Waiting for Approval';
-  }
   return 'Pending';
+}
+
+function getStageDisplayMeta(
+  node: WorkflowNodeDef,
+  run: WorkflowRunDetailResponse | null,
+): { label: string; description: string } {
+  if (node.id === 'report' && run && run.approval_status !== 'APPROVED') {
+    return {
+      label: 'Pre-Approval Strategy Summary',
+      description:
+        'Pre-approval strategy brief. Final executive analytics report completes after approval, simulation, and analytics.',
+    };
+  }
+  return { label: node.label, description: node.description };
 }
 
 function renderStageReport(nodeId: string, run: WorkflowRunDetailResponse) {
@@ -202,14 +240,26 @@ function renderStageReport(nodeId: string, run: WorkflowRunDetailResponse) {
       const hasUnverifiedCompetitors = competitors.some(
         (c) => !c.source_url || c.source_url.includes('pending'),
       );
+      const isBaseline =
+        r.data_label === 'Unverified Baseline' ||
+        r.data_label === 'Sample Business Profile' ||
+        hasUnverifiedCompetitors;
       return (
         <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Badge variant={isBaseline ? 'warning' : 'emerald'} size="md">
+              {isBaseline ? 'Unverified / Sample Baseline' : 'Verified Research'}
+            </Badge>
+            <span className="text-xs text-text-muted">
+              {competitors.length} competitor record(s)
+            </span>
+          </div>
           {r.summary && <p className="text-sm leading-relaxed text-text-primary">{r.summary}</p>}
-          {(r.notes || hasUnverifiedCompetitors || r.data_label === 'Unverified Baseline') && (
+          {(r.notes || isBaseline) && (
             <div className="rounded-[4px] border border-amber/40 bg-[var(--mm-amber-soft)] px-3.5 py-2.5 text-xs text-[var(--mm-amber-text)]">
-              <strong>Verification status:</strong>{' '}
+              <strong>Research verification notice:</strong>{' '}
               {r.notes ??
-                'Competitor insights are unverified baselines and require live citations.'}
+                'Competitor records are unverified baselines or sample placeholders, not verified live market research.'}
             </div>
           )}
           {(r.key_questions_to_validate ?? []).length > 0 && (
@@ -283,36 +333,70 @@ function renderStageReport(nodeId: string, run: WorkflowRunDetailResponse) {
               {(c.personas ?? []).map((p) => (
                 <div
                   key={p.persona}
-                  className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3.5 text-xs"
+                  className="flex flex-col gap-2 rounded-[4px] border border-deep-blue bg-canvas/55 p-3.5 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-text-primary">{p.persona}</span>
-                    <Badge variant="warning">{p.validation_status}</Badge>
+                    <span className="font-semibold text-text-primary">
+                      {p.persona} {p.age_range ? `(${p.age_range})` : ''}
+                    </span>
+                    <Badge variant={p.validation_status === 'VALIDATED' ? 'emerald' : 'warning'}>
+                      {p.validation_status}
+                    </Badge>
                   </div>
-                  <p className="mt-1.5 text-text-secondary">{p.profile_and_need}</p>
-                  <p className="mt-1 text-text-muted">{p.message_direction}</p>
+                  <div>
+                    <span className="font-medium text-text-muted">Needs &amp; preferences:</span>
+                    <p className="mt-0.5 text-text-secondary">{p.profile_and_need}</p>
+                  </div>
+                  {p.barrier_or_motivation && (
+                    <div>
+                      <span className="font-medium text-text-muted">Objection / driver:</span>
+                      <p className="mt-0.5 text-text-secondary">{p.barrier_or_motivation}</p>
+                    </div>
+                  )}
+                  <div>
+                    <span className="font-medium text-text-muted">Recommended messaging:</span>
+                    <p className="mt-0.5 text-text-primary">{p.message_direction}</p>
+                  </div>
                 </div>
               ))}
             </div>
           )}
-          {(c.objections ?? []).length > 0 && (
-            <div>
-              <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-text-secondary">
-                Key Objections
-              </h4>
-              <ul className="list-disc space-y-1 pl-5 text-sm text-text-secondary">
-                {(c.objections ?? []).map((o) => (
-                  <li key={o}>{o}</li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {(c.objections ?? []).length > 0 && (
+              <div>
+                <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-text-secondary">
+                  Purchase Objections
+                </h4>
+                <ul className="list-disc space-y-1 pl-5 text-sm text-text-secondary">
+                  {(c.objections ?? []).map((o) => (
+                    <li key={o}>{o}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {(c.messaging_guidelines ?? []).length > 0 && (
+              <div>
+                <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-text-secondary">
+                  Messaging Recommendations
+                </h4>
+                <ul className="list-disc space-y-1 pl-5 text-sm text-text-secondary">
+                  {(c.messaging_guidelines ?? []).map((g) => (
+                    <li key={g}>{g}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         </div>
       );
     }
 
     case 'strategy': {
       const s = run.strategy_output;
+      const allocatedTotal = (s.channel_split ?? []).reduce(
+        (sum, ch) => sum + (ch.budget_inr ?? 0),
+        0,
+      );
       return (
         <div className="flex flex-col gap-4">
           {s.positioning_statement && (
@@ -325,9 +409,18 @@ function renderStageReport(nodeId: string, run: WorkflowRunDetailResponse) {
           )}
           {(s.channel_split ?? []).length > 0 && (
             <div className="flex flex-col gap-2">
-              <h4 className="text-xs font-semibold uppercase tracking-[0.06em] text-text-secondary">
-                Channel Allocation
-              </h4>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-semibold uppercase tracking-[0.06em] text-text-secondary">
+                  Channel Budget Allocation
+                </h4>
+                <div className="flex items-center gap-2">
+                  <Badge variant="violet">PROPOSED</Badge>
+                  <span className="font-mono text-xs text-text-muted">
+                    Total: ₹{allocatedTotal.toLocaleString('en-IN')} / ₹
+                    {run.total_budget.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
               {(s.channel_split ?? []).map((ch) => (
                 <div
                   key={ch.channel}
@@ -344,40 +437,90 @@ function renderStageReport(nodeId: string, run: WorkflowRunDetailResponse) {
               ))}
             </div>
           )}
+          {(s.calendar_phases ?? []).length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h4 className="text-xs font-semibold uppercase tracking-[0.06em] text-text-secondary">
+                Campaign Calendar ({s.calendar_phases?.length} Phases)
+              </h4>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                {(s.calendar_phases ?? []).map((ph) => (
+                  <div
+                    key={`${ph.days}-${ph.focus}`}
+                    className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3 text-xs"
+                  >
+                    <span className="font-mono text-[11px] font-semibold text-cobalt">
+                      {ph.days}
+                    </span>
+                    <p className="mt-1 font-semibold text-text-primary">{ph.focus}</p>
+                    <p className="mt-0.5 text-text-secondary">{ph.content}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       );
     }
 
     case 'content': {
       const variants = run.content_output.variants ?? [];
+      const pairIds = Array.from(new Set(variants.map((v) => v.ab_pair_id).filter(Boolean)));
       return (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           {run.content_output.brand_tone_applied && (
-            <p className="text-xs text-text-secondary">
-              Tone:{' '}
-              <strong className="text-text-primary">{run.content_output.brand_tone_applied}</strong>
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
+              <span>
+                Tone:{' '}
+                <strong className="text-text-primary">
+                  {run.content_output.brand_tone_applied}
+                </strong>
+              </span>
+              {run.content_output.ab_test_rule_note && (
+                <span className="text-text-muted">{run.content_output.ab_test_rule_note}</span>
+              )}
+            </div>
           )}
           {variants.length === 0 ? (
             <p className="text-sm text-text-secondary">No ad variants generated yet.</p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {variants.map((v, idx) => (
-                <div
-                  key={`${v.ab_pair_id}-${v.ad_variant}-${idx}`}
-                  className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3.5 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-semibold text-text-primary">
-                      {v.ab_pair_id} · Variant {v.ad_variant}
-                    </span>
-                    <Badge variant="neutral">{v.changed_variable}</Badge>
+            <div className="flex flex-col gap-4">
+              {pairIds.map((pairId, pairIdx) => {
+                const members = variants.filter((v) => v.ab_pair_id === pairId);
+                return (
+                  <div key={pairId} className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-[0.06em] text-text-secondary">
+                        Pair {String(pairIdx + 1).padStart(2, '0')} ({pairId})
+                      </span>
+                      {members[0]?.changed_variable && (
+                        <Badge variant="neutral">
+                          Single variable: {members[0].changed_variable}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {members.map((v, idx) => (
+                        <div
+                          key={`${v.ab_pair_id}-${v.ad_variant}-${idx}`}
+                          className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3.5 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-semibold text-text-primary">
+                              Variant {v.ad_variant}
+                            </span>
+                            <span className="text-text-muted">{v.channel}</span>
+                          </div>
+                          <p className="mt-1.5 text-sm font-medium text-text-primary">
+                            {v.headline}
+                          </p>
+                          <p className="mt-1 text-text-secondary">{v.body_copy}</p>
+                          <p className="mt-2 font-medium text-cobalt">CTA: {v.cta}</p>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <p className="mt-1.5 text-sm font-medium text-text-primary">{v.headline}</p>
-                  <p className="mt-1 text-text-secondary">{v.body_copy}</p>
-                  <p className="mt-2 font-medium text-cobalt">CTA: {v.cta}</p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -391,37 +534,80 @@ function renderStageReport(nodeId: string, run: WorkflowRunDetailResponse) {
           <p className="text-sm text-text-secondary">Planning summary unavailable for this run.</p>
         );
       }
+      const totalBudget = p.proposed_budget_inr ?? run.total_budget;
+      const allocatedBudget = p.total_allocated_inr ?? 0;
+      const remainingBudget = Math.round((totalBudget - allocatedBudget) * 100) / 100;
       return (
         <div className="flex flex-col gap-3 text-sm">
           <p className="text-text-primary">{p.readiness_note}</p>
           <div className="grid gap-3 sm:grid-cols-3 text-xs">
             <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3">
+              <span className="text-text-muted">Total Budget</span>
+              <p className="mt-1 font-mono font-semibold text-text-primary">
+                ₹{totalBudget.toLocaleString('en-IN')}
+              </p>
+            </div>
+            <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3">
               <span className="text-text-muted">Allocated Budget</span>
               <p className="mt-1 font-mono font-semibold text-text-primary">
-                ₹{(p.total_allocated_inr ?? 0).toLocaleString('en-IN')}
+                ₹{allocatedBudget.toLocaleString('en-IN')}
               </p>
             </div>
             <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3">
-              <span className="text-text-muted">Duration</span>
+              <span className="text-text-muted">Remaining / Delta</span>
               <p className="mt-1 font-mono font-semibold text-text-primary">
-                {p.schedule_days ?? run.campaign_duration_days} days
+                ₹{remainingBudget.toLocaleString('en-IN')}
               </p>
             </div>
             <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3">
-              <span className="text-text-muted">A/B Pairs</span>
+              <span className="text-text-muted">Budget Validation</span>
+              <p className="mt-1 font-semibold text-text-primary">
+                {p.budget_valid ? 'Valid' : 'Needs Review'}
+              </p>
+            </div>
+            <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3">
+              <span className="text-text-muted">Channel Readiness</span>
               <p className="mt-1 font-mono font-semibold text-text-primary">
-                {p.ab_pair_count ?? 0}
+                {p.channel_count ?? 0} channel(s) · {p.schedule_days ?? run.campaign_duration_days}d
+              </p>
+            </div>
+            <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3">
+              <span className="text-text-muted">A/B Readiness</span>
+              <p className="mt-1 font-mono font-semibold text-text-primary">
+                {p.ab_pair_count ?? 0} pair(s) / {p.variant_count ?? 0} variants
               </p>
             </div>
           </div>
+          <p className="rounded-[4px] border border-deep-blue bg-canvas/45 px-3.5 py-2 text-xs text-text-muted">
+            Deterministic planning validation only — not Human Approval or live campaign execution.
+          </p>
         </div>
       );
     }
 
     case 'brand_guard': {
       const g = run.brand_guard_output;
+      const overall = g.overall_status ?? 'REVIEW';
+      const overallVariant: BadgeVariant =
+        overall === 'PASS' ? 'emerald' : overall === 'REJECT' ? 'danger' : 'warning';
+      const explanation =
+        overall === 'PASS'
+          ? 'All creative variants passed deterministic claim, CTA, tone, and A/B integrity checks.'
+          : overall === 'REJECT'
+            ? 'Hard block: Prohibited or unsubstantiated claims were detected. Execution cannot proceed and Human Approval cannot override REJECT.'
+            : 'Review required: One or more variants need explicit human acknowledgment before simulation can proceed.';
+
       return (
         <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-2 rounded-[4px] border border-deep-blue bg-canvas/55 px-3.5 py-3 text-xs">
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-text-primary">Brand Guard Result: {overall}</p>
+              <p className="mt-1 text-text-secondary">{explanation}</p>
+            </div>
+            <Badge variant={overallVariant} size="md">
+              {overall}
+            </Badge>
+          </div>
           <div className="grid grid-cols-3 gap-3 text-xs">
             <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3">
               <span className="text-text-muted">Passed</span>
@@ -468,23 +654,67 @@ function renderStageReport(nodeId: string, run: WorkflowRunDetailResponse) {
       );
     }
 
-    case 'human_approval':
+    case 'human_approval': {
+      const approvalHistory = run.execution_trace.filter((e) =>
+        e.stage.toLowerCase().includes('human approval'),
+      );
+      const guardRejected = run.brand_guard_output?.overall_status === 'REJECT';
       return (
-        <div className="grid gap-3 sm:grid-cols-3 text-xs">
-          <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3">
-            <span className="text-text-muted">Approval Decision</span>
-            <p className="mt-1 font-semibold text-text-primary">{run.approval_status}</p>
+        <div className="flex flex-col gap-4 text-xs">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3">
+              <span className="text-text-muted">Approval Status</span>
+              <p className="mt-1 font-semibold text-text-primary">
+                {formatApprovalStatus(run.approval_status)} ({run.approval_status})
+              </p>
+            </div>
+            <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3">
+              <span className="text-text-muted">Campaign Status</span>
+              <p className="mt-1 font-semibold text-text-primary">
+                {formatCampaignStatus(run.campaign_status)}
+              </p>
+            </div>
+            <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3">
+              <span className="text-text-muted">Workflow Status</span>
+              <p className="mt-1 font-semibold text-text-primary">
+                {formatWorkflowStatus(run.workflow_status)}
+              </p>
+            </div>
           </div>
-          <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3">
-            <span className="text-text-muted">Campaign Status</span>
-            <p className="mt-1 font-semibold text-text-primary">{run.campaign_status}</p>
-          </div>
-          <div className="rounded-[4px] border border-deep-blue bg-canvas/55 p-3">
-            <span className="text-text-muted">Workflow Status</span>
-            <p className="mt-1 font-semibold text-text-primary">{run.workflow_status}</p>
+
+          {guardRejected && (
+            <div className="rounded-[4px] border border-rose/40 bg-[var(--mm-rose-soft)] px-3.5 py-2.5 text-[var(--mm-rose-text)]">
+              <strong>Non-overridable block:</strong> Brand Guard returned <strong>REJECT</strong>.
+              Human Approval cannot release execution until prohibited claims are resolved.
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2">
+            <h4 className="font-semibold uppercase tracking-[0.06em] text-text-secondary">
+              Approval &amp; Audit History ({approvalHistory.length})
+            </h4>
+            {approvalHistory.length === 0 ? (
+              <p className="rounded-[4px] border border-deep-blue bg-canvas/50 px-3 py-2 text-text-secondary">
+                No reviewer decisions recorded yet.
+              </p>
+            ) : (
+              approvalHistory.map((entry, idx) => (
+                <div
+                  key={`${entry.stage}-${entry.timestamp}-${idx}`}
+                  className="rounded-[4px] border border-deep-blue bg-canvas/55 px-3.5 py-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-text-primary">{entry.stage}</span>
+                    <span className="font-mono text-[11px] text-text-muted">{entry.timestamp}</span>
+                  </div>
+                  {entry.detail && <p className="mt-1 text-text-secondary">{entry.detail}</p>}
+                </div>
+              ))
+            )}
           </div>
         </div>
       );
+    }
 
     case 'execution': {
       const rows = run.execution_output.simulated_rows ?? [];
@@ -824,14 +1054,20 @@ export function WorkflowPage() {
                                   isSelected ? 'text-[#F5F0E7]' : 'text-text-primary'
                                 }`}
                               >
-                                {step.label}
+                                {step.nodeId === 'report' &&
+                                activeRun.approval_status !== 'APPROVED'
+                                  ? 'Pre-Approval Summary'
+                                  : step.label}
                               </p>
                               <p
                                 className={`mt-0.5 text-xs ${
                                   isSelected ? 'text-[#D8D1C7]' : 'text-text-secondary'
                                 }`}
                               >
-                                {step.summary}
+                                {step.nodeId === 'report' &&
+                                activeRun.approval_status !== 'APPROVED'
+                                  ? 'Strategy summary'
+                                  : step.summary}
                               </p>
                             </div>
                           </button>
@@ -864,6 +1100,7 @@ export function WorkflowPage() {
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                   {PIPELINE_NODES.map((node, index) => {
                     const status = resolveNodeStatus(node, activeRun);
+                    const meta = getStageDisplayMeta(node, activeRun);
                     const matches = activeRun.execution_trace.filter(
                       (e) => e.stage === node.stageName,
                     );
@@ -917,12 +1154,12 @@ export function WorkflowPage() {
                           <p
                             className={`text-sm font-semibold ${isSelected ? 'text-[#F5F0E7]' : 'text-text-primary'}`}
                           >
-                            {node.label}
+                            {meta.label}
                           </p>
                           <p
                             className={`mt-0.5 text-xs line-clamp-2 ${isSelected ? 'text-[#D8D1C7]' : 'text-text-secondary'}`}
                           >
-                            {node.description}
+                            {meta.description}
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-1 pt-1">
@@ -949,8 +1186,10 @@ export function WorkflowPage() {
           <div className="grid gap-6 lg:grid-cols-3">
             <Card className="lg:col-span-2">
               <CardHeader>
-                <CardTitle>{selectedNode.label}</CardTitle>
-                <CardDescription>{selectedNode.description}</CardDescription>
+                <CardTitle>{getStageDisplayMeta(selectedNode, activeRun).label}</CardTitle>
+                <CardDescription>
+                  {getStageDisplayMeta(selectedNode, activeRun).description}
+                </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {selectedTrace?.detail && (
@@ -1019,9 +1258,11 @@ export function WorkflowPage() {
                             : 'warning'
                       }
                     >
+                      {activeRun.brand_guard_output?.overall_status ?? 'PENDING'} (
                       {formatBrandGuardStatus(
                         activeRun.brand_guard_output?.overall_status ?? 'PENDING',
                       )}
+                      )
                     </Badge>
                   </div>
                   <div className="flex items-center justify-between rounded-[4px] border border-deep-blue bg-surface px-3 py-2">
@@ -1045,6 +1286,24 @@ export function WorkflowPage() {
                     </span>
                   </div>
                 </div>
+
+                {(() => {
+                  const approvalLogs = activeRun.execution_trace.filter((e) =>
+                    e.stage.toLowerCase().includes('human approval'),
+                  );
+                  const latestApproval = approvalLogs[approvalLogs.length - 1];
+                  if (!latestApproval) return null;
+                  return (
+                    <div className="rounded-[4px] border border-deep-blue bg-surface px-3 py-2 text-xs">
+                      <span className="font-semibold text-text-primary">
+                        Latest audit ({approvalLogs.length}):
+                      </span>
+                      <p className="mt-0.5 text-text-secondary">
+                        {latestApproval.detail ?? latestApproval.stage}
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 {guardRejected ? (
                   <div className="flex items-start gap-2 rounded-lg border border-rose/40 bg-[var(--mm-rose-soft)] p-3 text-xs text-[var(--mm-rose-text)]">
@@ -1071,11 +1330,13 @@ export function WorkflowPage() {
                   <Button
                     variant="primary"
                     size="sm"
-                    disabled={guardRejected}
+                    disabled={guardRejected || activeRun.approval_status === 'REJECTED'}
                     title={
                       guardRejected
                         ? 'Blocked by Brand Guard — prohibited claims cannot be overridden.'
-                        : undefined
+                        : activeRun.approval_status === 'REJECTED'
+                          ? 'Campaign was permanently rejected.'
+                          : undefined
                     }
                     isLoading={isSubmittingApproval}
                     leftIcon={<CheckCircle2 className="h-4 w-4" />}
@@ -1086,6 +1347,7 @@ export function WorkflowPage() {
                   <Button
                     variant="secondary"
                     size="sm"
+                    disabled={activeRun.approval_status === 'REJECTED'}
                     isLoading={isSubmittingApproval}
                     leftIcon={<RotateCcw className="h-4 w-4" />}
                     onClick={() => void handleApproval('REVISION_REQUESTED')}
@@ -1095,6 +1357,7 @@ export function WorkflowPage() {
                   <Button
                     variant="danger"
                     size="sm"
+                    disabled={activeRun.approval_status === 'REJECTED'}
                     isLoading={isSubmittingApproval}
                     leftIcon={<XCircle className="h-4 w-4" />}
                     onClick={() => setConfirmRejectOpen(true)}

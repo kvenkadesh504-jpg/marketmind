@@ -1,5 +1,6 @@
-import { ArrowLeft, Lightbulb, ShieldCheck } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ArrowLeft, Lightbulb, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
 import {
@@ -13,8 +14,23 @@ import {
 } from '@/components/ui';
 
 export function OptimizationPage() {
-  const { activeRun } = useWorkflow();
+  const navigate = useNavigate();
+  const { notify } = useToast();
+  const { activeRun, isRunningWorkflow, iterateWorkflow } = useWorkflow();
   const analytics = activeRun?.analytics_output;
+
+  const handleIterate = async () => {
+    if (!activeRun) return;
+    const nextRun = await iterateWorkflow(activeRun.run_id);
+    if (nextRun) {
+      notify({
+        title: `New strategy iteration created`,
+        description: `${nextRun.business_name} · Ready for review in Strategy Workflow.`,
+        variant: 'success',
+      });
+      void navigate('/workflow');
+    }
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -115,9 +131,22 @@ export function OptimizationPage() {
                 ))}
               </ol>
               {activeRun.feedback_to_strategy && (
-                <div className="rounded-[5px] border border-cobalt/35 bg-[var(--mm-violet-soft)] p-3.5 text-sm text-text-primary">
-                  <strong className="text-[var(--mm-violet-text)]">Feedback to Strategy:</strong>{' '}
-                  {activeRun.feedback_to_strategy}
+                <div className="flex flex-col gap-3 rounded-[5px] border border-cobalt/35 bg-[var(--mm-violet-soft)] p-3.5 text-sm text-text-primary">
+                  <div>
+                    <strong className="text-[var(--mm-violet-text)]">Feedback to Strategy:</strong>{' '}
+                    {activeRun.feedback_to_strategy}
+                  </div>
+                  <div>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      isLoading={isRunningWorkflow}
+                      leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                      onClick={() => void handleIterate()}
+                    >
+                      Re-run Strategy with Feedback
+                    </Button>
+                  </div>
                 </div>
               )}
             </CardContent>

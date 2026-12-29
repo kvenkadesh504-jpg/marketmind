@@ -146,6 +146,26 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const iterateWorkflow = useCallback(
+    async (runId: string, feedbackOverride?: string): Promise<WorkflowRunDetailResponse | null> => {
+      setIsRunningWorkflow(true);
+      setApiError(null);
+      try {
+        const created = await marketmindApi.iterateWorkflow(runId, feedbackOverride);
+        setActiveRun(created);
+        const list = await marketmindApi.listWorkflowRuns(25);
+        setRuns(list.runs);
+        return created;
+      } catch (err) {
+        setApiError(formatError(err));
+        return null;
+      } finally {
+        setIsRunningWorkflow(false);
+      }
+    },
+    [],
+  );
+
   const clearError = useCallback(() => setApiError(null), []);
 
   return (
@@ -164,6 +184,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
         startWorkflow,
         loadRun,
         submitApproval,
+        iterateWorkflow,
         clearError,
       }}
     >
