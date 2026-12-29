@@ -41,7 +41,6 @@ st.set_page_config(
 
 _APPROVAL_OPTION_LABELS: dict[str, str] = {
     "PENDING": "Pause for review before preview (Recommended)",
-    "APPROVED": "Approve & run full preview forecast immediately",
     "REVISION_REQUESTED": "Hold draft for revision",
     "REJECTED": "Block preview execution",
 }
@@ -177,11 +176,11 @@ def _render_goal_form() -> None:
 
         human_approval = st.selectbox(
             "Review & approval mode",
-            options=["PENDING", "APPROVED", "REVISION_REQUESTED", "REJECTED"],
+            options=["PENDING", "REVISION_REQUESTED", "REJECTED"],
             format_func=lambda opt: _APPROVAL_OPTION_LABELS.get(opt, opt),
             index=0,
             key="input_approval",
-            help="Choose whether to pause for manual review after Brand Guard checks before generating forecast projections.",
+            help="Every new run pauses at Human Approval after Brand Guard checks before any forecast simulation can run.",
         )
 
         with st.expander("Brand guidelines & conversion rules (optional)", icon=":material/tune:"):

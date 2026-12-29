@@ -47,7 +47,8 @@ def create_initial_state(goal_input: BusinessGoalInput, run_id: str | None = Non
         actual_rows=[],
         feedback_to_strategy="",
         final_report={},
-        approval_status=goal_input.human_approval_decision,
+        # Phase 0: Every new run must start in PENDING and stop at Human Approval.
+        approval_status="PENDING",
         approval_feedback_note="",
         review_reasons=[],
         review_override_acknowledged=False,

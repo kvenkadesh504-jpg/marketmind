@@ -78,10 +78,22 @@ def test_workflow_run_approved_persists_and_returns_analytics(api_client: TestCl
 
     created = create_resp.json()
     run_id = created["run_id"]
-    assert created["workflow_status"] == "COMPLETED"
-    assert created["approval_status"] == "APPROVED"
-    assert created["campaign_status"] == "SIMULATED_COMPLETED"
-    assert created["brand_guard_output"]["overall_status"] == "PASS"
+    assert created["workflow_status"] == "AWAITING_HUMAN_APPROVAL"
+    assert created["approval_status"] == "PENDING"
+    assert created["campaign_status"] == "PAUSED_PENDING"
+    assert created["execution_output"] == {}
+    assert created["analytics_output"] == {}
+
+    approve_resp = api_client.post(
+        f"/api/v1/workflows/{run_id}/approval",
+        json={"decision": "APPROVED", "feedback_note": "Approved after review"},
+    )
+    assert approve_resp.status_code == 200
+    approved = approve_resp.json()
+    assert approved["workflow_status"] == "COMPLETED"
+    assert approved["approval_status"] == "APPROVED"
+    assert approved["campaign_status"] == "SIMULATED_COMPLETED"
+    assert approved["brand_guard_output"]["overall_status"] == "PASS"
 
     # List & Retrieve status
     list_resp = api_client.get("/api/v1/workflows")
@@ -98,7 +110,7 @@ def test_workflow_run_approved_persists_and_returns_analytics(api_client: TestCl
     sim_body = sim_analytics.json()
     assert sim_body["data_status"] == "SIMULATED"
     assert sim_body["data_label"] == "Forecast / Estimated Results"
-    assert sim_body["forecast_rows_count"] == 3
+    assert sim_body["forecast_rows_count"] == 180
     assert sim_body["actual_rows_count"] == 0
     roas_kpi = next(k for k in sim_body["kpis"] if k["kpi_name"] == "ROAS")
     assert roas_kpi["numeric_value"] is None
@@ -122,17 +134,32 @@ def test_workflow_run_approved_persists_and_returns_analytics(api_client: TestCl
     assert len(list_agent_outputs(run_id, db_path=db_path)) == 6
 
 
-@pytest.mark.parametrize("decision", ["PENDING", "REJECTED", "REVISION_REQUESTED"])
+@pytest.mark.parametrize("decision", ["APPROVED", "PENDING", "REJECTED", "REVISION_REQUESTED"])
 def test_human_approval_blocks_execution_via_api(api_client: TestClient, decision: str) -> None:
+    # Phase 0: A new run must ALWAYS stop at Human Approval in PENDING regardless of request input.
     payload = {**CODEUP_DEFAULT_INPUT.model_dump(), "human_approval_decision": decision}
     resp = api_client.post("/api/v1/workflows/run", json=payload)
     assert resp.status_code == 201
 
     body = resp.json()
+    run_id = body["run_id"]
     assert body["workflow_status"] == "AWAITING_HUMAN_APPROVAL"
-    assert body["campaign_status"] == f"PAUSED_{decision}"
+    assert body["approval_status"] == "PENDING"
+    assert body["campaign_status"] == "PAUSED_PENDING"
     assert body["execution_output"] == {}
     assert body["analytics_output"] == {}
+
+    if decision in ("REJECTED", "REVISION_REQUESTED"):
+        resume_resp = api_client.post(
+            f"/api/v1/workflows/{run_id}/approval",
+            json={"decision": decision, "feedback_note": f"Explicit {decision}"},
+        )
+        assert resume_resp.status_code == 200
+        resumed = resume_resp.json()
+        assert resumed["workflow_status"] == "AWAITING_HUMAN_APPROVAL"
+        assert resumed["campaign_status"] == f"PAUSED_{decision}"
+        assert resumed["execution_output"] == {}
+        assert resumed["analytics_output"] == {}
 
 
 def test_human_approval_checkpoint_resume_and_reblock(api_client: TestClient) -> None:
@@ -163,7 +190,7 @@ def test_human_approval_checkpoint_resume_and_reblock(api_client: TestClient) ->
     approved = approve_resp.json()
     assert approved["workflow_status"] == "COMPLETED"
     assert approved["campaign_status"] == "SIMULATED_COMPLETED"
-    assert len(approved["execution_output"]["simulated_rows"]) == 3
+    assert len(approved["execution_output"]["simulated_rows"]) == 180
     assert len(approved["analytics_output"]["kpis"]) == 6
     assert "FINAL EXECUTIVE ANALYTICS REPORT" in approved["final_report"]["executive_summary"]
 

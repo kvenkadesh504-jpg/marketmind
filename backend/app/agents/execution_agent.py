@@ -5,7 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 from app.models.schemas import CampaignExecutionOutput, SimulatedChannelRow
-from app.simulator.campaign_simulator import simulate_campaign_performance
+from app.simulator.campaign_simulator import (
+    DEFAULT_SIMULATION_SEED,
+    resolve_ab_variants_and_rates,
+    simulate_campaign_performance,
+)
 
 
 def run_execution_agent(state: dict[str, Any]) -> dict[str, Any]:
@@ -20,14 +24,19 @@ def run_execution_agent(state: dict[str, Any]) -> dict[str, Any]:
 
     channel_split = strategy_output.get("channel_split", [])
     variants = content_output.get("variants", [])
+    seed = int(state.get("simulation_seed") or DEFAULT_SIMULATION_SEED)
+    _, assumed_rates = resolve_ab_variants_and_rates(variants)
 
     simulated_dicts = simulate_campaign_performance(
         total_budget=total_budget,
         duration_days=duration_days,
         channel_split=channel_split,
         variants=variants,
+        seed=seed,
+        assumed_conversion_rates=assumed_rates,
     )
     simulated_rows = [SimulatedChannelRow(**row) for row in simulated_dicts]
+    rate_summary = ", ".join(f"{k}={v:.2%}" for k, v in assumed_rates.items())
 
     output = CampaignExecutionOutput(
         data_label="Forecast / Estimated Results",
@@ -43,8 +52,11 @@ def run_execution_agent(state: dict[str, Any]) -> dict[str, Any]:
             "simulation_disclosure_required": True,
         },
         simulated_rows=simulated_rows,
+        assumed_conversion_rates=assumed_rates,
+        simulation_seed=seed,
         notes=(
-            "Forecast / Estimated Results: Modeled campaign preview metrics only. "
+            "Forecast / Estimated Results: Day-by-day modeled campaign preview metrics only "
+            f"(seed={seed}; equal 50/50 channel traffic split; assumed CVR: {rate_summary}). "
             "No live advertising spend occurred and no automated emails were sent."
         ),
     )

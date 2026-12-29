@@ -19,7 +19,12 @@ import {
 } from '@/components/ui';
 import { formatApprovalStatus, formatInrCurrency, formatWorkflowStatus } from '@/lib';
 import { marketmindApi } from '@/services/api';
-import type { ApiKpiSummaryItem, WorkflowAnalyticsResponse } from '@/types';
+import type {
+  ApiKpiSummaryItem,
+  BriefAnalyticsEvaluationResponse,
+  WorkflowAnalyticsResponse,
+} from '@/types';
+import { ReachDiagnosticPanel } from './ReachDiagnosticPanel';
 
 const BudgetAndChannelCharts = lazy(() =>
   import('@/features/dashboard/components/BudgetAndChannelCharts').then((m) => ({
@@ -74,6 +79,9 @@ export function AnalyticsPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSavingActuals, setIsSavingActuals] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [briefEvaluation, setBriefEvaluation] = useState<BriefAnalyticsEvaluationResponse | null>(
+    null,
+  );
 
   // Verified Actuals input state
   const [actualChannel, setActualChannel] = useState('Paid Social');
@@ -116,6 +124,28 @@ export function AnalyticsPage() {
     void loadAnalytics();
     return () => controller.abort();
   }, [activeRun, dataStatus]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadBriefEvaluation() {
+      try {
+        const latest = await marketmindApi.getLatestCampaignBrief(controller.signal);
+        if (latest && !controller.signal.aborted) {
+          const evalRes = await marketmindApi.getBriefAnalyticsEvaluation(
+            latest.campaign_id,
+            controller.signal,
+          );
+          if (!controller.signal.aborted) {
+            setBriefEvaluation(evalRes);
+          }
+        }
+      } catch {
+        // Optional brief evaluation; ignore if none saved
+      }
+    }
+    void loadBriefEvaluation();
+    return () => controller.abort();
+  }, []);
 
   const displayedAnalytics = activeRun && analytics?.run_id === activeRun.run_id ? analytics : null;
 
@@ -274,7 +304,7 @@ export function AnalyticsPage() {
                 </p>
               </div>
               <div className="p-4">
-                <span className="text-xs text-text-secondary">Forecast Channels</span>
+                <span className="text-xs text-text-secondary">Simulated Daily Rows</span>
                 <p className="mt-2 font-mono text-xl font-semibold text-text-primary">
                   {displayedAnalytics.forecast_rows_count}
                 </p>
@@ -452,6 +482,33 @@ export function AnalyticsPage() {
                 </div>
               </div>
               <CardDescription>{displayedAnalytics.ab_test_assessment}</CardDescription>
+              {activeRun.execution_output?.assumed_conversion_rates &&
+                Object.keys(activeRun.execution_output.assumed_conversion_rates).length > 0 && (
+                  <p className="mt-1 text-xs text-text-secondary">
+                    Assumed variant conversion rates:{' '}
+                    {Object.entries(activeRun.execution_output.assumed_conversion_rates)
+                      .map(([variant, rate]) => `${variant}: ${(rate * 100).toFixed(2)}%`)
+                      .join(' · ')}
+                  </p>
+                )}
+              {activeRun.analytics_output?.ab_test_result && (
+                <p className="mt-1 font-mono text-xs text-text-muted">
+                  Two-proportion z-test ({activeRun.analytics_output.ab_test_result.evaluated_at}):{' '}
+                  {activeRun.analytics_output.ab_test_result.variant_a} (
+                  {activeRun.analytics_output.ab_test_result.conversions_a}/
+                  {activeRun.analytics_output.ab_test_result.visitors_a},{' '}
+                  {(activeRun.analytics_output.ab_test_result.rate_a * 100).toFixed(2)}%) vs{' '}
+                  {activeRun.analytics_output.ab_test_result.variant_b} (
+                  {activeRun.analytics_output.ab_test_result.conversions_b}/
+                  {activeRun.analytics_output.ab_test_result.visitors_b},{' '}
+                  {(activeRun.analytics_output.ab_test_result.rate_b * 100).toFixed(2)}%) · lift{' '}
+                  {(activeRun.analytics_output.ab_test_result.absolute_lift * 100).toFixed(2)}pp ·
+                  p=
+                  {activeRun.analytics_output.ab_test_result.p_value !== null
+                    ? activeRun.analytics_output.ab_test_result.p_value.toFixed(4)
+                    : 'n/a'}
+                </p>
+              )}
             </CardHeader>
             {displayedAnalytics.optimization_recommendations.length > 0 && (
               <CardContent>
@@ -586,6 +643,104 @@ export function AnalyticsPage() {
           )}
         </>
       ) : null}
+
+      <ReachDiagnosticPanel />
+
+      {briefEvaluation && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle>
+                  Campaign Brief &amp; Business Analysis Integration —{' '}
+                  {briefEvaluation.business_name}
+                </CardTitle>
+                <CardDescription>{briefEvaluation.data_distinction_note}</CardDescription>
+              </div>
+              <Badge variant={briefEvaluation.has_actual_performance_data ? 'emerald' : 'warning'}>
+                {briefEvaluation.actual_performance_status}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-4 text-xs md:grid-cols-2">
+            <div className="rounded-[5px] border border-deep-blue bg-surface-elevated/60 p-3.5 space-y-1.5">
+              <strong className="text-text-primary">
+                Campaign Targets (From Brief &amp; Analysis)
+              </strong>
+              <p className="text-text-secondary">
+                Total Budget: {formatInrCurrency(briefEvaluation.campaign_targets.total_budget)} (
+                {formatInrCurrency(briefEvaluation.campaign_targets.daily_budget)}/day)
+              </p>
+              <p className="text-text-secondary">
+                Target Conversions: {briefEvaluation.campaign_targets.target_conversions} in{' '}
+                {briefEvaluation.campaign_targets.campaign_duration_days} days (
+                {briefEvaluation.campaign_targets.required_daily_conversions.toFixed(2)}/day)
+              </p>
+              {briefEvaluation.campaign_targets.recommended_platforms.length > 0 && (
+                <p className="text-text-secondary">
+                  Platforms: {briefEvaluation.campaign_targets.recommended_platforms.join(', ')}
+                </p>
+              )}
+            </div>
+            <div className="rounded-[5px] border border-amber/35 bg-[var(--mm-amber-soft)] p-3.5 text-[var(--mm-amber-text)]">
+              <strong>Missing Actual Performance Data (Not Invented):</strong>
+              <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                {briefEvaluation.missing_performance_metrics.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {briefEvaluation && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle>
+                  Campaign Brief &amp; Business Analysis Integration —{' '}
+                  {briefEvaluation.business_name}
+                </CardTitle>
+                <CardDescription>{briefEvaluation.data_distinction_note}</CardDescription>
+              </div>
+              <Badge variant={briefEvaluation.has_actual_performance_data ? 'emerald' : 'warning'}>
+                {briefEvaluation.actual_performance_status}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-4 text-xs md:grid-cols-2">
+            <div className="rounded-[5px] border border-deep-blue bg-surface-elevated/60 p-3.5 space-y-1.5">
+              <strong className="text-text-primary">
+                Campaign Targets (From Brief &amp; Analysis)
+              </strong>
+              <p className="text-text-secondary">
+                Total Budget: {formatInrCurrency(briefEvaluation.campaign_targets.total_budget)} (
+                {formatInrCurrency(briefEvaluation.campaign_targets.daily_budget)}/day)
+              </p>
+              <p className="text-text-secondary">
+                Target Conversions: {briefEvaluation.campaign_targets.target_conversions} in{' '}
+                {briefEvaluation.campaign_targets.campaign_duration_days} days (
+                {briefEvaluation.campaign_targets.required_daily_conversions.toFixed(2)}/day)
+              </p>
+              {briefEvaluation.campaign_targets.recommended_platforms.length > 0 && (
+                <p className="text-text-secondary">
+                  Platforms: {briefEvaluation.campaign_targets.recommended_platforms.join(', ')}
+                </p>
+              )}
+            </div>
+            <div className="rounded-[5px] border border-amber/35 bg-[var(--mm-amber-soft)] p-3.5 text-[var(--mm-amber-text)]">
+              <strong>Missing Actual Performance Data (Not Invented):</strong>
+              <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                {briefEvaluation.missing_performance_metrics.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

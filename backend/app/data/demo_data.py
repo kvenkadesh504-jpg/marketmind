@@ -29,7 +29,7 @@ CODEUP_DEFAULT_INPUT = BusinessGoalInput(
         "Invented testimonials, ratings, partnerships, outcomes or discounts",
         "Invented statistics, unsupported superlatives, false urgency",
     ],
-    human_approval_decision="APPROVED",
+    human_approval_decision="PENDING",
 )
 
 CODEUP_PERSONAS: list[PersonaProfile] = [

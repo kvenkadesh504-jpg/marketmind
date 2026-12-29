@@ -178,6 +178,7 @@ export interface ApiSimulatedChannelRow {
   leads: number;
   registrations: number;
   spend: number;
+  assumed_conversion_rate?: number | null;
   attributed_revenue: number | null;
   data_status: 'SIMULATED' | 'REAL';
   reporting_period: string;
@@ -189,6 +190,8 @@ export interface ApiCampaignExecutionOutput {
   campaign_status?: string;
   signup_form_rules?: Record<string, unknown>;
   simulated_rows?: ApiSimulatedChannelRow[];
+  assumed_conversion_rates?: Record<string, number>;
+  simulation_seed?: number | null;
   notes?: string;
 }
 
@@ -204,6 +207,25 @@ export interface ApiKpiSummaryItem {
   data_status: 'SIMULATED' | 'REAL';
 }
 
+export interface ApiABTestResult {
+  pair_id: string;
+  variant_a: string;
+  variant_b: string;
+  conversions_a: number;
+  conversions_b: number;
+  visitors_a: number;
+  visitors_b: number;
+  rate_a: number;
+  rate_b: number;
+  absolute_lift: number;
+  z_statistic: number | null;
+  p_value: number | null;
+  has_sufficient_data: boolean;
+  winner: string | null;
+  evaluated_at: string;
+  assessment: string;
+}
+
 export interface ApiAnalyticsOutput {
   agent_name?: string;
   data_label?: ApiDataLabel;
@@ -212,6 +234,7 @@ export interface ApiAnalyticsOutput {
   actual_rows_count?: number;
   kpis?: ApiKpiSummaryItem[];
   ab_test_assessment?: string;
+  ab_test_result?: ApiABTestResult | null;
   optimization_recommendations?: string[];
   feedback_to_strategy?: string;
 }
@@ -317,4 +340,217 @@ export interface WorkflowAnalyticsResponse {
   ab_test_assessment: string;
   optimization_recommendations: string[];
   feedback_to_strategy: string;
+}
+
+export interface ReachOptimizationInputPayload {
+  business_name?: string;
+  industry?: string;
+  location?: string;
+  products?: string;
+  target_audience?: string;
+  campaign_goal?: string;
+  campaign_duration_days?: number;
+  total_budget: number;
+  budget_spent: number;
+  target_audience_size: number;
+  audience_reached: number;
+  target_reach_pct?: number;
+  impressions: number;
+  target_impressions?: number;
+  clicks: number;
+  target_clicks?: number;
+  target_ctr_pct?: number;
+  customer_enquiries: number;
+  target_enquiries: number;
+}
+
+export interface ReachMetricStatus {
+  metric_key: string;
+  label: string;
+  current_value: number;
+  current_display: string;
+  target_value: number;
+  target_display: string;
+  progress_pct: number;
+  status: 'ON_TRACK' | 'WARNING' | 'CRITICAL';
+  warning_message: string | null;
+}
+
+export interface OptimizationRecommendationItem {
+  id: string;
+  detected_problem: string;
+  suggested_improvement: string;
+  reason: string;
+  expected_impact: string;
+}
+
+export interface BeforeAfterMetricRow {
+  metric: string;
+  before_value: string;
+  before_numeric: number;
+  after_projected_value: string;
+  after_projected_numeric: number;
+  delta_display: string;
+  data_label: string;
+}
+
+export interface ReachOptimizationResponse {
+  data_label: string;
+  projection_label: string;
+  generation_source: 'llm' | 'rule_based_fallback';
+  generation_note: string;
+  business_profile: Record<string, unknown>;
+  metrics: ReachMetricStatus[];
+  detected_problems: string[];
+  root_cause_summary: string;
+  recommendations: OptimizationRecommendationItem[];
+  before_after_comparison: BeforeAfterMetricRow[];
+}
+
+export const MIN_CAMPAIGN_BUDGET = 1000;
+export const MAX_CAMPAIGN_BUDGET = 10000000;
+
+export interface CampaignBriefCreatePayload {
+  business_name: string;
+  industry: string;
+  location: string;
+  product_or_offer: string;
+  target_audience: string;
+  campaign_goal: string;
+  total_budget: number;
+  campaign_duration_days: number;
+  target_conversions: number;
+  brand_tone: string;
+  primary_conversion: string;
+  secondary_conversion: string;
+  approved_claims: string[];
+  prohibited_claims: string[];
+  custom_brand_notes: string;
+  auto_analyze?: boolean;
+}
+
+export interface ChannelBudgetAllocationItem {
+  channel: string;
+  share_pct: number;
+  allocated_budget: number;
+  rationale: string;
+}
+
+export interface IdentifiedMarketingProblem {
+  problem: string;
+  severity: 'High' | 'Medium' | 'Low';
+  evidence: string;
+}
+
+export interface BusinessAIRecommendation {
+  area: string;
+  problem_addressed: string;
+  recommendation: string;
+  why_suggested: string;
+}
+
+export interface BusinessAnalysisReport {
+  analysis_source: 'llm' | 'rule_based_fallback';
+  analysis_note: string;
+  generated_at: string;
+  business_overview: {
+    business_type: string;
+    products_or_services: string;
+    business_location: string;
+    target_customers: string;
+    campaign_objective: string;
+    business_positioning: string;
+    assumptions_and_missing_info: string[];
+  };
+  target_audience_analysis: {
+    is_audience_clearly_defined: boolean;
+    definition_assessment: string;
+    suitability_for_product: string;
+    missing_demographic_or_behavioural_info: string[];
+    potential_audience_segments: string[];
+    geographic_targeting_opportunities: string[];
+    customer_interests_and_buying_behaviour: string;
+    improvement_suggestions: string[];
+  };
+  market_and_competition_analysis: {
+    industry_trends: string[];
+    potential_competitors: string[];
+    market_opportunities: string[];
+    competitive_positioning: string;
+    potential_market_challenges: string[];
+    product_differentiation_opportunities: string[];
+    verified_vs_assumptions_note: string;
+  };
+  budget_analysis: {
+    total_campaign_budget: number;
+    daily_campaign_budget: number;
+    budget_suitability: string;
+    channel_allocations: ChannelBudgetAllocationItem[];
+    budget_optimization_suggestions: string[];
+  };
+  campaign_goal_analysis: {
+    campaign_objective: string;
+    target_conversions: number;
+    required_daily_conversions: number;
+    campaign_duration_days: number;
+    budget_feasibility: string;
+    missing_performance_assumptions: string[];
+    potential_campaign_challenges: string[];
+    feasibility_disclaimer: string;
+  };
+  identified_marketing_problems: IdentifiedMarketingProblem[];
+  ai_recommendations: BusinessAIRecommendation[];
+  suggested_campaign_strategy: {
+    campaign_positioning: string;
+    recommended_platforms: string[];
+    audience_targeting_approach: string;
+    content_strategy: string;
+    advertising_approach: string;
+    budget_allocation_summary: string;
+    lead_generation_strategy: string;
+    execution_phases: string[];
+  };
+}
+
+export interface CampaignBriefResponse {
+  campaign_id: string;
+  created_at: string;
+  updated_at: string;
+  business_name: string;
+  industry: string;
+  location: string;
+  product_or_offer: string;
+  target_audience: string;
+  campaign_goal: string;
+  total_budget: number;
+  campaign_duration_days: number;
+  target_conversions: number;
+  brand_tone: string;
+  primary_conversion: string;
+  secondary_conversion: string;
+  approved_claims: string[];
+  prohibited_claims: string[];
+  custom_brand_notes: string;
+  analysis: BusinessAnalysisReport | null;
+  analysis_source: 'llm' | 'rule_based_fallback' | null;
+  analysis_error: string | null;
+}
+
+export interface BriefAnalyticsEvaluationResponse {
+  campaign_id: string;
+  business_name: string;
+  has_actual_performance_data: boolean;
+  actual_performance_status: string;
+  missing_performance_metrics: string[];
+  campaign_targets: {
+    total_budget: number;
+    daily_budget: number;
+    campaign_duration_days: number;
+    target_conversions: number;
+    required_daily_conversions: number;
+    recommended_platforms: string[];
+  };
+  audience_context?: string;
+  optimization_recommendations: string[];
+  data_distinction_note: string;
 }

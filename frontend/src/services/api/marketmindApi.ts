@@ -3,9 +3,14 @@ import type {
   ActualPerformanceEntryPayload,
   ApiFinalMarketingReport,
   ApprovalActionRequest,
+  BriefAnalyticsEvaluationResponse,
   BusinessGoalInputPayload,
   BusinessProfileDefaultResponse,
+  CampaignBriefCreatePayload,
+  CampaignBriefResponse,
   HealthResponse,
+  ReachOptimizationInputPayload,
+  ReachOptimizationResponse,
   WorkflowAnalyticsResponse,
   WorkflowRunDetailResponse,
   WorkflowRunListResponse,
@@ -98,6 +103,63 @@ export const marketmindApi = {
         body: feedbackOverride ? { feedback_override: feedbackOverride } : {},
         timeoutMs: 45000,
       },
+    );
+  },
+
+  getLowReachDemoAnalytics(signal?: AbortSignal): Promise<ReachOptimizationResponse> {
+    return apiRequest<ReachOptimizationResponse>('/workflows/analytics/low-reach-demo', { signal });
+  },
+
+  analyzeAndOptimizeReach(
+    payload: ReachOptimizationInputPayload,
+  ): Promise<ReachOptimizationResponse> {
+    return apiRequest<ReachOptimizationResponse>('/workflows/analytics/optimize-reach', {
+      method: 'POST',
+      body: payload,
+      timeoutMs: 30000,
+    });
+  },
+
+  getLatestCampaignBrief(signal?: AbortSignal): Promise<CampaignBriefResponse | null> {
+    return apiRequest<CampaignBriefResponse | null>('/campaign-brief/latest', { signal });
+  },
+
+  createCampaignBrief(payload: CampaignBriefCreatePayload): Promise<CampaignBriefResponse> {
+    return apiRequest<CampaignBriefResponse>('/campaign-brief', {
+      method: 'POST',
+      body: payload,
+      timeoutMs: 45000,
+    });
+  },
+
+  updateCampaignBrief(
+    campaignId: string,
+    payload: CampaignBriefCreatePayload,
+  ): Promise<CampaignBriefResponse> {
+    return apiRequest<CampaignBriefResponse>(`/campaign-brief/${encodeURIComponent(campaignId)}`, {
+      method: 'PUT',
+      body: payload,
+      timeoutMs: 45000,
+    });
+  },
+
+  retryCampaignBriefAnalysis(campaignId: string): Promise<CampaignBriefResponse> {
+    return apiRequest<CampaignBriefResponse>(
+      `/campaign-brief/${encodeURIComponent(campaignId)}/analyze`,
+      {
+        method: 'POST',
+        timeoutMs: 45000,
+      },
+    );
+  },
+
+  getBriefAnalyticsEvaluation(
+    campaignId: string,
+    signal?: AbortSignal,
+  ): Promise<BriefAnalyticsEvaluationResponse> {
+    return apiRequest<BriefAnalyticsEvaluationResponse>(
+      `/campaign-brief/${encodeURIComponent(campaignId)}/analytics-evaluation`,
+      { signal },
     );
   },
 };

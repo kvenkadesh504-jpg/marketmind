@@ -1,13 +1,42 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
 import { formatWorkflowStatus } from '@/lib';
+import { marketmindApi } from '@/services/api';
+import type { CampaignBriefResponse } from '@/types';
 import { CampaignBriefForm } from '@/features/dashboard/components/CampaignBriefForm';
+import { BusinessAnalysisDashboard } from './BusinessAnalysisDashboard';
 
 export function WorkspacePage() {
+  const { notify } = useToast();
   const { activeRun } = useWorkflow();
+  const [savedBrief, setSavedBrief] = useState<CampaignBriefResponse | null>(null);
+  const [isRetryingAnalysis, setIsRetryingAnalysis] = useState(false);
+
+  const handleRetryAnalysis = async (campaignId: string) => {
+    setIsRetryingAnalysis(true);
+    try {
+      const updated = await marketmindApi.retryCampaignBriefAnalysis(campaignId);
+      setSavedBrief(updated);
+      notify({
+        title: 'Business analysis updated',
+        description: updated.analysis?.analysis_note ?? 'Analysis complete.',
+        variant: 'success',
+      });
+    } catch (err) {
+      notify({
+        title: 'Business analysis retry failed',
+        description: err instanceof Error ? err.message : 'Unable to run analysis.',
+        variant: 'error',
+      });
+    } finally {
+      setIsRetryingAnalysis(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -25,7 +54,13 @@ export function WorkspacePage() {
         }
       />
 
-      <CampaignBriefForm />
+      <CampaignBriefForm onBriefSaved={setSavedBrief} />
+
+      <BusinessAnalysisDashboard
+        brief={savedBrief}
+        isRetrying={isRetryingAnalysis}
+        onRetryAnalysis={(id) => void handleRetryAnalysis(id)}
+      />
 
       {activeRun && (
         <section className="flex flex-col gap-3">

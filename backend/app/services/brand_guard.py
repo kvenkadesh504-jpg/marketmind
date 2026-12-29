@@ -26,14 +26,20 @@ DEFAULT_APPROVED_CTAS: tuple[str, ...] = (
 PROHIBITED_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (
         re.compile(
-            r"\b(100%|guaranteed?|assured)\s+(job|jobs|placement|placements|salary|salaries|package|career)\b",
+            r"\b(cures?|heals?)\b.*\b(permanently|completely|100%|disease|diabetes|cancer|illness)\b"
+            r"|\b(miracle\s+cure|guaranteed?\s+cure|cures?\s+(?:diabetes|cancer|illness|disease))\b",
             re.IGNORECASE,
         ),
-        "Prohibited claim: unsupported job, placement, or salary guarantee.",
+        "Prohibited claim: unverified medical cure or permanent healing guarantee.",
     ),
     (
-        re.compile(r"\b(job|placement|salary)\s+guarantee(d)?\b", re.IGNORECASE),
-        "Prohibited claim: unsupported job, placement, or salary guarantee.",
+        re.compile(
+            r"\b(guarantee\s+(?:you\s+)?a\s+job|"
+            r"(?:100%|guaranteed?|assured)\s+(?:job|jobs|placement|placements|income|salary|salaries|package|career|earnings|revenue|roi)|"
+            r"(?:job|placement|income|salary)\s+guarantee(?:d)?)\b",
+            re.IGNORECASE,
+        ),
+        "Prohibited claim: unsupported job, placement, or income guarantee.",
     ),
     (
         re.compile(r"\bget\s+placed\s+in\s+\d+\s*(days?|weeks?|months?)\b", re.IGNORECASE),
@@ -70,33 +76,41 @@ PROHIBITED_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     ),
 ]
 
-UNSUPPORTED_QUALITY_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+FACTUAL_OR_PROMOTIONAL_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (
         re.compile(
-            r"\b(unmatched|guaranteed?|proven|certified|lifetime|superior)\s+(durability|quality|reliability|performance)\b",
+            r"\b(unmatched|guaranteed?|proven|certified|clinically|scientifically|medically|lifetime|superior)\s+"
+            r"(durability|quality|reliability|performance|results|effective|safe|approved|tested)\b"
+            r"|\b(clinically\s+proven|scientifically\s+proven|medically\s+approved|100%\s+(?:safe|effective|organic|natural|reliable))\b",
             re.IGNORECASE,
         ),
-        "Unsupported claim: unverified durability, quality, or reliability assertion.",
+        "Unapproved factual/promotional claim: quality, clinical, or performance assertion not in approved_claims.",
     ),
     (
         re.compile(
-            r"\b(longest.?lasting|100%\s+reliable|top.?rated|award.?winning|zero.?defect)\b",
+            r"\b(longest.?lasting|top.?rated|award.?winning|zero.?defect|money.?back|lowest\s+price|fastest|secret\s+proprietary)\b",
             re.IGNORECASE,
         ),
-        "Unsupported claim: unverified quality or performance superlative.",
+        "Unapproved promotional claim: superlative or offer assertion not in approved_claims.",
+    ),
+    (
+        re.compile(
+            r"\b\d+(?:\.\d+)?%\s*(?:faster|higher|more|less|better|reduction|accuracy|uptime|satisfaction)\b"
+            r"|\b\d+x\s+(?:faster|more|better|roi|growth)\b",
+            re.IGNORECASE,
+        ),
+        "Unapproved factual claim: numeric performance metric not in approved_claims.",
     ),
 )
 
-APPROVED_CLAIM_KEYWORDS: tuple[str, ...] = (
-    "beginner-friendly",
-    "python",
-    "java",
-    "web development",
-    "free introductory session",
-    "fundamentals",
-    "practical technical skills",
-    "coding project",
-)
+
+def _matches_approved_claims(normalized_text: str, approved_claims: list[str] | None) -> bool:
+    if not approved_claims:
+        return False
+    return any(
+        len(str(claim).strip()) >= 4 and str(claim).strip().lower() in normalized_text
+        for claim in approved_claims
+    )
 
 
 def evaluate_claim_safety(
@@ -107,9 +121,13 @@ def evaluate_claim_safety(
     approved_claims: list[str] | None = None,
 ) -> tuple[BrandGuardDecision, list[str]]:
     """
-    Deterministically evaluate a marketing text claim.
-    Retrieval similarity NEVER marks an unsupported or prohibited claim as approved.
+    Deterministically evaluate marketing copy across any industry.
+    - REJECT: cure claims, job/income guarantees, prohibited patterns, or user prohibited_claims.
+    - REVIEW: factual or promotional claims not backed by approved_claims.
+    - PASS: no risk pattern found (or factual/promotional claim backed by approved_claims).
+    Retrieval similarity NEVER overrides REJECT or approves unapproved claims.
     """
+    del retrieved_chunks  # Similarity never auto-approves unapproved or prohibited claims.
     reasons: list[str] = []
     decision: BrandGuardDecision = "PASS"
     normalized = text.lower()
@@ -119,7 +137,6 @@ def evaluate_claim_safety(
             decision = "REJECT"
             reasons.append(reason)
 
-    # Dynamic user-supplied prohibited claims (safe substring check).
     if prohibited_claims:
         for claim in prohibited_claims:
             cleaned = str(claim).strip()
@@ -127,39 +144,12 @@ def evaluate_claim_safety(
                 decision = "REJECT"
                 reasons.append(f"Prohibited claim matched brief restriction: '{cleaned}'.")
 
-    for pattern, reason in UNSUPPORTED_QUALITY_PATTERNS:
-        if pattern.search(text):
-            has_explicit_evidence = bool(
-                approved_claims
-                and any(
-                    len(str(ac).strip()) >= 4 and str(ac).strip().lower() in normalized
-                    for ac in approved_claims
-                )
-            )
-            if not has_explicit_evidence:
-                if decision != "REJECT":
-                    decision = "REVIEW"
-                reasons.append(reason)
-
-    if "guided practical exercises" in normalized and decision == "PASS":
-        decision = "REVIEW"
-        reasons.append(
-            "Unsupported claim: 'guided practical exercises' assumption pending confirmation."
-        )
-
-    # Even if RAG retrieved chunks with high similarity, prohibit treating prohibited/unapproved chunks as approval.
-    if decision == "PASS" and retrieved_chunks is not None:
-        user_approved = [
-            str(ac).strip().lower()
-            for ac in (approved_claims or [])
-            if len(str(ac).strip()) >= 4
-        ]
-        has_approved_grounding = any(kw in normalized for kw in APPROVED_CLAIM_KEYWORDS) or any(
-            ac in normalized for ac in user_approved
-        )
-        if not has_approved_grounding:
-            decision = "REVIEW"
-            reasons.append("Unsupported claim: claim is not backed by approved claim rules.")
+    has_approved_backing = _matches_approved_claims(normalized, approved_claims)
+    for pattern, reason in FACTUAL_OR_PROMOTIONAL_PATTERNS:
+        if pattern.search(text) and not has_approved_backing:
+            if decision != "REJECT":
+                decision = "REVIEW"
+            reasons.append(reason)
 
     return decision, reasons
 
@@ -288,7 +278,7 @@ def validate_content_with_brand_guard(
             BrandGuardCheckItem(
                 ad_variant=ad_variant,
                 decision=decision,
-                reasons=reasons or ["Consistent with M2 brand voice, CTA, and approved claims."],
+                reasons=reasons or ["Compliant with brand voice, approved CTAs, and claim rules."],
             )
         )
 

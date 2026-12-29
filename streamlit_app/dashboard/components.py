@@ -213,8 +213,13 @@ def render_approval_controls(
         return
 
     approval_status = str(state.get("approval_status", "PENDING"))
+    workflow_status = str(state.get("workflow_status", "AWAITING_HUMAN_APPROVAL"))
     guard_status = str((state.get("brand_guard_output") or {}).get("overall_status", "PENDING"))
     is_guard_blocked = guard_status == "REJECT"
+    is_awaiting_decision = (
+        workflow_status == "AWAITING_HUMAN_APPROVAL"
+        and approval_status in {"PENDING", "REVISION_REQUESTED"}
+    )
 
     with st.card(
         "Human approval checkpoint",
@@ -229,6 +234,12 @@ def render_approval_controls(
                 icon=":material/block:",
                 title="Blocked by Brand Guard",
             )
+        elif approval_status == "REJECTED":
+            st.error(
+                "This campaign was permanently rejected. Simulation and analytics remain blocked.",
+                icon=":material/cancel:",
+                title="Decision recorded: Rejected",
+            )
         elif approval_status != "APPROVED":
             st.warning(
                 "Campaign preview simulation and performance forecasts are paused pending your decision.",
@@ -241,32 +252,33 @@ def render_approval_controls(
                 icon=":material/check_circle:",
             )
 
-        with st.container(horizontal=True, vertical_alignment="bottom"):
-            note = st.text_input(
-                "Reviewer note (optional)",
-                placeholder="Add a brief approval or revision note",
-                key=f"{key_prefix}_approval_note",
-            )
-            if st.button(
-                "Approve",
-                type="primary",
-                icon=":material/check_circle:",
-                disabled=is_guard_blocked,
-                key=f"{key_prefix}_approve_btn",
-            ):
-                on_decision(run_id, "APPROVED", note)
-            if st.button(
-                "Request revision",
-                icon=":material/edit_note:",
-                key=f"{key_prefix}_revision_btn",
-            ):
-                on_decision(run_id, "REVISION_REQUESTED", note)
-            if st.button(
-                "Reject",
-                icon=":material/cancel:",
-                key=f"{key_prefix}_reject_btn",
-            ):
-                on_decision(run_id, "REJECTED", note)
+        if is_awaiting_decision:
+            with st.container(horizontal=True, vertical_alignment="bottom"):
+                note = st.text_input(
+                    "Reviewer note (optional)",
+                    placeholder="Add a brief approval or revision note",
+                    key=f"{key_prefix}_approval_note",
+                )
+                if st.button(
+                    "Approve",
+                    type="primary",
+                    icon=":material/check_circle:",
+                    disabled=is_guard_blocked,
+                    key=f"{key_prefix}_approve_btn",
+                ):
+                    on_decision(run_id, "APPROVED", note)
+                if st.button(
+                    "Request revision",
+                    icon=":material/edit_note:",
+                    key=f"{key_prefix}_revision_btn",
+                ):
+                    on_decision(run_id, "REVISION_REQUESTED", note)
+                if st.button(
+                    "Reject",
+                    icon=":material/cancel:",
+                    key=f"{key_prefix}_reject_btn",
+                ):
+                    on_decision(run_id, "REJECTED", note)
 
 
 def render_six_agent_cards(state: dict[str, Any]) -> None:
@@ -564,7 +576,11 @@ def render_budget_and_performance_charts(state: dict[str, Any]) -> None:
         height="stretch",
     ):
         if sim_rows:
-            sim_df = pd.DataFrame(sim_rows)
+            sim_df = (
+                pd.DataFrame(sim_rows)
+                .groupby("channel", as_index=False, sort=False)[["registrations", "leads"]]
+                .sum()
+            )
             fig_sim = go.Figure(
                 data=[
                     go.Bar(

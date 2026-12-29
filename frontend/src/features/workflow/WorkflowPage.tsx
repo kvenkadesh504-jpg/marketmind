@@ -1320,51 +1320,61 @@ export function WorkflowPage() {
                   </div>
                 ) : null}
 
-                <Input
-                  label="Reviewer note"
-                  placeholder="Optional approval note"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                />
-                <div className="flex flex-col gap-2">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={guardRejected || activeRun.approval_status === 'REJECTED'}
-                    title={
-                      guardRejected
-                        ? 'Blocked by Brand Guard — prohibited claims cannot be overridden.'
-                        : activeRun.approval_status === 'REJECTED'
-                          ? 'Campaign was permanently rejected.'
-                          : undefined
-                    }
-                    isLoading={isSubmittingApproval}
-                    leftIcon={<CheckCircle2 className="h-4 w-4" />}
-                    onClick={() => void handleApproval('APPROVED')}
-                  >
-                    Approve &amp; Resume
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={activeRun.approval_status === 'REJECTED'}
-                    isLoading={isSubmittingApproval}
-                    leftIcon={<RotateCcw className="h-4 w-4" />}
-                    onClick={() => void handleApproval('REVISION_REQUESTED')}
-                  >
-                    Request Revision
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    disabled={activeRun.approval_status === 'REJECTED'}
-                    isLoading={isSubmittingApproval}
-                    leftIcon={<XCircle className="h-4 w-4" />}
-                    onClick={() => setConfirmRejectOpen(true)}
-                  >
-                    Reject
-                  </Button>
-                </div>
+                {activeRun.workflow_status === 'AWAITING_HUMAN_APPROVAL' &&
+                (activeRun.approval_status === 'PENDING' ||
+                  activeRun.approval_status === 'REVISION_REQUESTED') ? (
+                  <>
+                    <Input
+                      label="Reviewer note"
+                      placeholder="Optional approval note"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                    />
+                    <div className="flex flex-col gap-2">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={guardRejected}
+                        title={
+                          guardRejected
+                            ? 'Blocked by Brand Guard — prohibited claims cannot be overridden.'
+                            : undefined
+                        }
+                        isLoading={isSubmittingApproval}
+                        leftIcon={<CheckCircle2 className="h-4 w-4" />}
+                        onClick={() => void handleApproval('APPROVED')}
+                      >
+                        Approve &amp; Resume
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        isLoading={isSubmittingApproval}
+                        leftIcon={<RotateCcw className="h-4 w-4" />}
+                        onClick={() => void handleApproval('REVISION_REQUESTED')}
+                      >
+                        Request Revision
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        isLoading={isSubmittingApproval}
+                        leftIcon={<XCircle className="h-4 w-4" />}
+                        onClick={() => setConfirmRejectOpen(true)}
+                      >
+                        Reject
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--text-secondary)]">
+                    {activeRun.approval_status === 'APPROVED'
+                      ? 'Human approval recorded. Execution and analytics have resumed.'
+                      : activeRun.approval_status === 'REJECTED'
+                        ? 'Campaign permanently rejected. Execution remains locked.'
+                        : 'Human approval actions are available only while this run is awaiting a decision.'}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>

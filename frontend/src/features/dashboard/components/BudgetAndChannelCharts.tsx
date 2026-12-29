@@ -23,7 +23,23 @@ function compactChannelAxisLabel(value: string): string {
 export function BudgetAndChannelCharts() {
   const { activeRun } = useWorkflow();
   const channelSplit = activeRun?.strategy_output?.channel_split ?? [];
-  const simulatedRows = activeRun?.execution_output?.simulated_rows ?? [];
+  const rawSimulatedRows = activeRun?.execution_output?.simulated_rows ?? [];
+
+  const simulatedRows = Object.values(
+    rawSimulatedRows.reduce<
+      Record<string, { channel: string; registrations: number; leads: number }>
+    >((acc, row) => {
+      const existing = acc[row.channel] ?? {
+        channel: row.channel,
+        registrations: 0,
+        leads: 0,
+      };
+      existing.registrations += row.registrations;
+      existing.leads += row.leads;
+      acc[row.channel] = existing;
+      return acc;
+    }, {}),
+  );
 
   if (!activeRun || (channelSplit.length === 0 && simulatedRows.length === 0)) {
     return null;

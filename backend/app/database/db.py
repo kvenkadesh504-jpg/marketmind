@@ -230,3 +230,178 @@ def list_agent_outputs(run_id: str, db_path: Path | None = None) -> list[dict[st
         item["output"] = json.loads(item["output_json"])
         results.append(item)
     return results
+
+
+def _row_to_campaign_brief(row: sqlite3.Row) -> dict[str, Any]:
+    record = dict(row)
+    record["approved_claims"] = json.loads(record.pop("approved_claims_json", "[]"))
+    record["prohibited_claims"] = json.loads(record.pop("prohibited_claims_json", "[]"))
+    raw_analysis = record.pop("analysis_json", None)
+    record["analysis"] = json.loads(raw_analysis) if raw_analysis else None
+    return record
+
+
+def save_campaign_brief(
+    campaign_id: str,
+    payload: dict[str, Any],
+    *,
+    analysis: dict[str, Any] | None = None,
+    analysis_source: str | None = None,
+    analysis_error: str | None = None,
+    db_path: Path | None = None,
+) -> dict[str, Any]:
+    """Insert a new persistent Campaign Brief record into SQLite."""
+    target_path = init_db(db_path)
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection(target_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO campaign_briefs (
+                campaign_id, created_at, updated_at,
+                business_name, industry, location, product_or_offer,
+                target_audience, campaign_goal, total_budget,
+                campaign_duration_days, target_conversions,
+                brand_tone, primary_conversion, secondary_conversion,
+                approved_claims_json, prohibited_claims_json, custom_brand_notes,
+                analysis_json, analysis_source, analysis_error
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                campaign_id,
+                now,
+                now,
+                str(payload["business_name"]),
+                str(payload["industry"]),
+                str(payload["location"]),
+                str(payload["product_or_offer"]),
+                str(payload["target_audience"]),
+                str(payload["campaign_goal"]),
+                float(payload["total_budget"]),
+                int(payload["campaign_duration_days"]),
+                int(payload["target_conversions"]),
+                str(payload.get("brand_tone", "Professional, clear, helpful, honest")),
+                str(payload.get("primary_conversion", "Completed sign-up or lead form")),
+                str(payload.get("secondary_conversion", "General enquiry")),
+                json.dumps(list(payload.get("approved_claims") or [])),
+                json.dumps(list(payload.get("prohibited_claims") or [])),
+                str(payload.get("custom_brand_notes", "")),
+                json.dumps(analysis) if analysis is not None else None,
+                analysis_source,
+                analysis_error,
+            ),
+        )
+        row = conn.execute(
+            "SELECT * FROM campaign_briefs WHERE campaign_id = ?",
+            (campaign_id,),
+        ).fetchone()
+    assert row is not None
+    return _row_to_campaign_brief(row)
+
+
+def update_campaign_brief(
+    campaign_id: str,
+    payload: dict[str, Any],
+    *,
+    analysis: dict[str, Any] | None = None,
+    analysis_source: str | None = None,
+    analysis_error: str | None = None,
+    preserve_existing_analysis: bool = False,
+    db_path: Path | None = None,
+) -> dict[str, Any] | None:
+    """Update an existing Campaign Brief record by campaign_id without affecting other records."""
+    target_path = init_db(db_path)
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection(target_path) as conn:
+        existing = conn.execute(
+            "SELECT * FROM campaign_briefs WHERE campaign_id = ?",
+            (campaign_id,),
+        ).fetchone()
+        if existing is None:
+            return None
+
+        if preserve_existing_analysis and analysis is None:
+            analysis_json = existing["analysis_json"]
+            final_source = existing["analysis_source"]
+            final_error = analysis_error if analysis_error is not None else existing["analysis_error"]
+        else:
+            analysis_json = json.dumps(analysis) if analysis is not None else None
+            final_source = analysis_source
+            final_error = analysis_error
+
+        conn.execute(
+            """
+            UPDATE campaign_briefs
+            SET updated_at = ?,
+                business_name = ?,
+                industry = ?,
+                location = ?,
+                product_or_offer = ?,
+                target_audience = ?,
+                campaign_goal = ?,
+                total_budget = ?,
+                campaign_duration_days = ?,
+                target_conversions = ?,
+                brand_tone = ?,
+                primary_conversion = ?,
+                secondary_conversion = ?,
+                approved_claims_json = ?,
+                prohibited_claims_json = ?,
+                custom_brand_notes = ?,
+                analysis_json = ?,
+                analysis_source = ?,
+                analysis_error = ?
+            WHERE campaign_id = ?
+            """,
+            (
+                now,
+                str(payload["business_name"]),
+                str(payload["industry"]),
+                str(payload["location"]),
+                str(payload["product_or_offer"]),
+                str(payload["target_audience"]),
+                str(payload["campaign_goal"]),
+                float(payload["total_budget"]),
+                int(payload["campaign_duration_days"]),
+                int(payload["target_conversions"]),
+                str(payload.get("brand_tone", "Professional, clear, helpful, honest")),
+                str(payload.get("primary_conversion", "Completed sign-up or lead form")),
+                str(payload.get("secondary_conversion", "General enquiry")),
+                json.dumps(list(payload.get("approved_claims") or [])),
+                json.dumps(list(payload.get("prohibited_claims") or [])),
+                str(payload.get("custom_brand_notes", "")),
+                analysis_json,
+                final_source,
+                final_error,
+                campaign_id,
+            ),
+        )
+        row = conn.execute(
+            "SELECT * FROM campaign_briefs WHERE campaign_id = ?",
+            (campaign_id,),
+        ).fetchone()
+    return _row_to_campaign_brief(row) if row is not None else None
+
+
+def get_campaign_brief(campaign_id: str, db_path: Path | None = None) -> dict[str, Any] | None:
+    """Retrieve a single persisted Campaign Brief by campaign_id."""
+    target_path = init_db(db_path)
+    with get_connection(target_path) as conn:
+        row = conn.execute(
+            "SELECT * FROM campaign_briefs WHERE campaign_id = ?",
+            (campaign_id,),
+        ).fetchone()
+    return _row_to_campaign_brief(row) if row is not None else None
+
+
+def get_latest_campaign_brief(db_path: Path | None = None) -> dict[str, Any] | None:
+    """Retrieve the most recently updated persisted Campaign Brief."""
+    target_path = init_db(db_path)
+    with get_connection(target_path) as conn:
+        row = conn.execute(
+            """
+            SELECT * FROM campaign_briefs
+            ORDER BY updated_at DESC, created_at DESC
+            LIMIT 1
+            """
+        ).fetchone()
+    return _row_to_campaign_brief(row) if row is not None else None

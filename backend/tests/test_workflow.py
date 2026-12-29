@@ -16,7 +16,7 @@ from app.agents.content_agent import run_content_agent
 from app.data import CODEUP_BENCHMARK_ADS, CODEUP_DEFAULT_INPUT
 from app.database import get_workflow_run, init_db, list_agent_outputs, list_workflow_runs
 from app.models import BusinessGoalInput
-from app.orchestration import run_marketing_workflow
+from app.orchestration import resume_workflow_after_approval, run_marketing_workflow
 from app.services import validate_content_with_brand_guard
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -55,13 +55,26 @@ def test_all_six_agents_importable() -> None:
 
 def test_full_langgraph_workflow_approved(tmp_path: Path) -> None:
     db_file = tmp_path / "test_marketmind.db"
-    run_id, final_state = run_marketing_workflow(
+    run_id, paused_state = run_marketing_workflow(
         CODEUP_DEFAULT_INPUT,
         persist=True,
         db_path=db_file,
     )
 
     assert run_id.startswith("run_")
+    assert paused_state["workflow_status"] == "AWAITING_HUMAN_APPROVAL"
+    assert paused_state["approval_status"] == "PENDING"
+    assert paused_state["execution_output"] == {}
+    assert paused_state["analytics_output"] == {}
+
+    final_state = resume_workflow_after_approval(
+        run_id,
+        "APPROVED",
+        feedback_note="Approved in workflow test",
+        persist=True,
+        db_path=db_file,
+    )
+    assert final_state is not None
     assert final_state["workflow_status"] == "COMPLETED"
     assert final_state["errors"] == []
 
@@ -100,7 +113,7 @@ def test_full_langgraph_workflow_approved(tmp_path: Path) -> None:
     assert [row["agent_order"] for row in agent_rows] == [1, 2, 3, 4, 5, 6]
 
 
-@pytest.mark.parametrize("decision", ["PENDING", "REJECTED", "REVISION_REQUESTED"])
+@pytest.mark.parametrize("decision", ["APPROVED", "PENDING", "REJECTED", "REVISION_REQUESTED"])
 def test_human_approval_checkpoint_blocks_execution(
     tmp_path: Path,
     decision: str,
@@ -110,19 +123,36 @@ def test_human_approval_checkpoint_blocks_execution(
         **{**CODEUP_DEFAULT_INPUT.model_dump(), "human_approval_decision": decision}
     )
 
-    run_id, final_state = run_marketing_workflow(
+    run_id, initial_state = run_marketing_workflow(
         blocked_input,
         persist=True,
         db_path=db_file,
     )
 
-    assert final_state["workflow_status"] == "AWAITING_HUMAN_APPROVAL"
-    assert final_state["campaign_status"] == f"PAUSED_{decision}"
-    assert final_state["execution_output"] == {}
-    assert final_state["analytics_output"] == {}
-    assert final_state["final_report"]["approval_status"] == decision
+    # Phase 0: Every new run stops at Human Approval in PENDING regardless of request input.
+    assert initial_state["workflow_status"] == "AWAITING_HUMAN_APPROVAL"
+    assert initial_state["approval_status"] == "PENDING"
+    assert initial_state["campaign_status"] == "PAUSED_PENDING"
+    assert initial_state["execution_output"] == {}
+    assert initial_state["analytics_output"] == {}
+    assert initial_state["final_report"]["approval_status"] == "PENDING"
     assert len(list_workflow_runs(db_path=db_file)) == 1
     assert get_workflow_run(run_id, db_path=db_file) is not None
+
+    if decision in ("REJECTED", "REVISION_REQUESTED"):
+        resumed = resume_workflow_after_approval(
+            run_id,
+            decision,
+            feedback_note=f"Explicit {decision}",
+            persist=True,
+            db_path=db_file,
+        )
+        assert resumed is not None
+        assert resumed["workflow_status"] == "AWAITING_HUMAN_APPROVAL"
+        assert resumed["campaign_status"] == f"PAUSED_{decision}"
+        assert resumed["execution_output"] == {}
+        assert resumed["analytics_output"] == {}
+        assert resumed["final_report"]["approval_status"] == decision
 
 
 def test_brand_guard_rejects_prohibited_job_guarantee() -> None:
@@ -156,7 +186,8 @@ def test_ab_testing_suppresses_winner_on_insufficient_data() -> None:
     assert insufficient["winner"] is None
     assert "winner NOT declared" in insufficient["assessment"]
 
-    sufficient = evaluate_ab_test_result(
+    # Lift >= 0.005 and conversions >= 30, but p >= 0.05 (35/800 vs 52/800 -> p ~ 0.061) -> no winner
+    not_significant = evaluate_ab_test_result(
         pair_id="AB-01",
         variant_a="01-A",
         variant_b="01-B",
@@ -165,8 +196,79 @@ def test_ab_testing_suppresses_winner_on_insufficient_data() -> None:
         visitors_a=800,
         visitors_b=800,
     )
+    assert not_significant["has_sufficient_data"] is True
+    assert not_significant["p_value"] >= 0.05
+    assert not_significant["winner"] is None
+
+    # Lift >= 0.005, conversions >= 30, and p < 0.05 (35/800 vs 60/800 -> p ~ 0.008) -> winner declared
+    sufficient = evaluate_ab_test_result(
+        pair_id="AB-01",
+        variant_a="01-A",
+        variant_b="01-B",
+        conversions_a=35,
+        conversions_b=60,
+        visitors_a=800,
+        visitors_b=800,
+    )
     assert sufficient["has_sufficient_data"] is True
+    assert sufficient["absolute_lift"] >= 0.005
+    assert sufficient["p_value"] < 0.05
+    assert sufficient["evaluated_at"] == "END_OF_TEST_PERIOD"
     assert sufficient["winner"] == "01-B"
+
+
+def test_day_by_day_seeded_simulation_equal_traffic_and_assumed_cvr() -> None:
+    from app.simulator.campaign_simulator import simulate_campaign_performance
+
+    channel_split = [
+        {"channel": "Paid Social (Instagram & Facebook)", "budget_inr": 5000.0},
+        {"channel": "Google Search", "budget_inr": 5000.0},
+    ]
+    variants = [{"ad_variant": "01-A"}, {"ad_variant": "01-B"}]
+    assumed = {"01-A": 0.045, "01-B": 0.065}
+
+    rows_seed_1 = simulate_campaign_performance(
+        total_budget=10000.0,
+        duration_days=10,
+        channel_split=channel_split,
+        variants=variants,
+        seed=7,
+        assumed_conversion_rates=assumed,
+    )
+    rows_seed_1_repeat = simulate_campaign_performance(
+        total_budget=10000.0,
+        duration_days=10,
+        channel_split=channel_split,
+        variants=variants,
+        seed=7,
+        assumed_conversion_rates=assumed,
+    )
+    rows_seed_2 = simulate_campaign_performance(
+        total_budget=10000.0,
+        duration_days=10,
+        channel_split=channel_split,
+        variants=variants,
+        seed=99,
+        assumed_conversion_rates=assumed,
+    )
+
+    assert len(rows_seed_1) == 10 * 2 * 2
+    assert rows_seed_1 == rows_seed_1_repeat
+    assert rows_seed_1 != rows_seed_2
+    assert all(row["data_status"] == "SIMULATED" for row in rows_seed_1)
+    assert all(row["attributed_revenue"] is None for row in rows_seed_1)
+    assert {row["date"] for row in rows_seed_1} == {f"Day {d}" for d in range(1, 11)}
+    assert {row["assumed_conversion_rate"] for row in rows_seed_1} == {0.045, 0.065}
+
+    # Verify equal 50/50 channel traffic split between A and B on every day & channel
+    by_day_channel: dict[tuple[str, str], dict[str, dict[str, object]]] = {}
+    for row in rows_seed_1:
+        by_day_channel.setdefault((row["date"], row["channel"]), {})[row["ad_variant"]] = row
+    for pair in by_day_channel.values():
+        assert pair["01-A"]["impressions"] == pair["01-B"]["impressions"]
+        assert pair["01-A"]["clicks"] == pair["01-B"]["clicks"]
+        assert pair["01-A"]["landing_page_visitors"] == pair["01-B"]["landing_page_visitors"]
+        assert pair["01-A"]["spend"] == pair["01-B"]["spend"]
 
     content = run_content_agent({})
     pairs: dict[str, list[dict[str, str]]] = {}
@@ -235,7 +337,10 @@ def test_benchmark_ads_and_consent_rules(tmp_path: Path) -> None:
     assert all(ad["data_label"] == "Sample Business Profile" for ad in CODEUP_BENCHMARK_ADS)
 
     db_file = tmp_path / "consent.db"
-    _, state = run_marketing_workflow(CODEUP_DEFAULT_INPUT, persist=True, db_path=db_file)
+    run_id, paused_state = run_marketing_workflow(CODEUP_DEFAULT_INPUT, persist=True, db_path=db_file)
+    assert paused_state["execution_output"] == {}
+    state = resume_workflow_after_approval(run_id, "APPROVED", persist=True, db_path=db_file)
+    assert state is not None
     rules = state["execution_output"]["signup_form_rules"]
     assert rules["email_consent_default"] is False
     assert rules["email_requires_consent"] is True
@@ -302,7 +407,7 @@ def test_streamlit_command_center_imports_shared_backend_and_runs(
     assert not at.exception
     assert at.warning
 
-    # Fill generic user-provided business details and approve simulation
+    # Fill generic user-provided business details; new runs always pause at Human Approval first
     at.text_input(key="input_business_name").set_value("Test Studio")
     at.text_input(key="input_industry").set_value("Education")
     at.text_input(key="input_location").set_value("Chennai, Tamil Nadu")
@@ -310,9 +415,13 @@ def test_streamlit_command_center_imports_shared_backend_and_runs(
     at.text_input(key="input_audience").set_value("University students")
     at.text_input(key="input_goal").set_value("100 completed registrations in 30 days")
     at.number_input(key="input_budget").set_value(10000.0)
-    at.selectbox(key="input_approval").set_value("APPROVED")
 
     at.form_submit_button[0].click().run()
+    assert not at.exception
+    assert at.success
+
+    # Approve via Human Approval checkpoint button to execute simulation & analytics
+    at.button(key="cc_approve_btn").click().run()
     assert not at.exception
     assert at.success
 

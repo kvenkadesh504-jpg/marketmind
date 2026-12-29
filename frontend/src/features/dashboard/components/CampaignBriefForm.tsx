@@ -1,9 +1,10 @@
-import { ArrowRight, CheckCircle2, ChevronDown, Play, RotateCcw } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { ArrowRight, CheckCircle2, ChevronDown, Play, RotateCcw, Save } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useToast } from '@/app/useToast';
 import { useWorkflow } from '@/app/useWorkflow';
 import {
+  Badge,
   Button,
   Card,
   CardContent,
@@ -14,7 +15,9 @@ import {
   Select,
 } from '@/components/ui';
 import { formatBrandGuardStatus, formatWorkflowStatus } from '@/lib';
-import type { ApprovalDecision, BusinessGoalInputPayload } from '@/types';
+import { marketmindApi } from '@/services/api';
+import { MAX_CAMPAIGN_BUDGET, MIN_CAMPAIGN_BUDGET } from '@/types/api';
+import type { ApprovalDecision, BusinessGoalInputPayload, CampaignBriefResponse } from '@/types';
 
 const DEFAULT_PROHIBITED_CLAIMS = [
   'Guaranteed jobs, placements, income, or outcomes',
@@ -49,7 +52,11 @@ function parseListInput(raw: string): string[] {
     .filter(Boolean);
 }
 
-export function CampaignBriefForm() {
+interface CampaignBriefFormProps {
+  onBriefSaved?: (brief: CampaignBriefResponse) => void;
+}
+
+export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
   const { notify } = useToast();
   const { isRunningWorkflow, startWorkflow } = useWorkflow();
   const [formState, setFormState] = useState<BusinessGoalInputPayload>(BLANK_INPUT);
@@ -58,11 +65,69 @@ export function CampaignBriefForm() {
   const [customNotes, setCustomNotes] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [savedCampaignId, setSavedCampaignId] = useState<string | null>(null);
+  const [persistenceStatus, setPersistenceStatus] = useState<
+    'idle' | 'loading' | 'saving' | 'saved' | 'error'
+  >('loading');
+  const [persistenceMessage, setPersistenceMessage] = useState<string | null>(null);
   const [lastCreated, setLastCreated] = useState<{
     businessName: string;
     status: string;
     guard: string;
   } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadLatestBrief() {
+      setPersistenceStatus('loading');
+      try {
+        const latest = await marketmindApi.getLatestCampaignBrief(controller.signal);
+        if (latest && !controller.signal.aborted) {
+          setSavedCampaignId(latest.campaign_id);
+          setFormState({
+            business_name: latest.business_name,
+            industry: latest.industry,
+            product_or_offer: latest.product_or_offer,
+            location: latest.location,
+            target_audience: latest.target_audience,
+            campaign_goal: latest.campaign_goal,
+            campaign_duration_days: latest.campaign_duration_days,
+            total_budget: latest.total_budget,
+            target_registrations: latest.target_conversions,
+            primary_conversion: latest.primary_conversion,
+            secondary_conversion: latest.secondary_conversion,
+            brand_tone: latest.brand_tone,
+            approved_claims: latest.approved_claims,
+            prohibited_claims: latest.prohibited_claims,
+            custom_brand_notes: latest.custom_brand_notes,
+            human_approval_decision: 'PENDING',
+          });
+          setApprovedText(latest.approved_claims.join('\n'));
+          setProhibitedText(
+            latest.prohibited_claims.length > 0
+              ? latest.prohibited_claims.join('\n')
+              : DEFAULT_PROHIBITED_CLAIMS.join('\n'),
+          );
+          setCustomNotes(latest.custom_brand_notes);
+          setPersistenceStatus('saved');
+          setPersistenceMessage(`Loaded saved brief (${latest.business_name})`);
+          onBriefSaved?.(latest);
+        } else if (!controller.signal.aborted) {
+          setPersistenceStatus('idle');
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setPersistenceStatus('error');
+          setPersistenceMessage(
+            err instanceof Error ? err.message : 'Unable to load saved Campaign Brief.',
+          );
+        }
+      }
+    }
+    void loadLatestBrief();
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const updateField = <K extends keyof BusinessGoalInputPayload>(
     key: K,
@@ -73,16 +138,18 @@ export function CampaignBriefForm() {
   };
 
   const handleReset = () => {
+    setSavedCampaignId(null);
     setFormState(BLANK_INPUT);
     setApprovedText('');
     setProhibitedText(DEFAULT_PROHIBITED_CLAIMS.join('\n'));
     setCustomNotes('');
     setValidationError(null);
     setLastCreated(null);
+    setPersistenceStatus('idle');
+    setPersistenceMessage('Ready for a new Campaign Brief');
   };
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const buildValidatedInput = (): BusinessGoalInputPayload | null => {
     const cleaned: BusinessGoalInputPayload = {
       ...formState,
       business_name: formState.business_name.trim(),
@@ -109,13 +176,88 @@ export function CampaignBriefForm() {
       setValidationError(
         'Please complete Business name, Location, Product or offer, Target audience, and Campaign goal.',
       );
-      return;
+      return null;
     }
 
-    if (cleaned.total_budget <= 0) {
-      setValidationError('Please enter a proposed campaign budget greater than ₹0.');
-      return;
+    if (
+      !Number.isFinite(cleaned.total_budget) ||
+      cleaned.total_budget < MIN_CAMPAIGN_BUDGET ||
+      cleaned.total_budget > MAX_CAMPAIGN_BUDGET
+    ) {
+      setValidationError(
+        `Proposed campaign budget must be between ₹${MIN_CAMPAIGN_BUDGET.toLocaleString('en-IN')} and ₹${MAX_CAMPAIGN_BUDGET.toLocaleString('en-IN')}.`,
+      );
+      return null;
     }
+
+    return cleaned;
+  };
+
+  const persistBrief = async (
+    cleaned: BusinessGoalInputPayload,
+    autoAnalyze: boolean,
+  ): Promise<CampaignBriefResponse | null> => {
+    setPersistenceStatus('saving');
+    setPersistenceMessage(autoAnalyze ? 'Saving & analyzing brief...' : 'Saving draft...');
+    try {
+      const payload = {
+        business_name: cleaned.business_name,
+        industry: cleaned.industry,
+        location: cleaned.location,
+        product_or_offer: cleaned.product_or_offer,
+        target_audience: cleaned.target_audience,
+        campaign_goal: cleaned.campaign_goal,
+        total_budget: cleaned.total_budget,
+        campaign_duration_days: cleaned.campaign_duration_days,
+        target_conversions: cleaned.target_registrations,
+        brand_tone: cleaned.brand_tone,
+        primary_conversion: cleaned.primary_conversion,
+        secondary_conversion: cleaned.secondary_conversion,
+        approved_claims: cleaned.approved_claims,
+        prohibited_claims: cleaned.prohibited_claims,
+        custom_brand_notes: cleaned.custom_brand_notes ?? '',
+        auto_analyze: autoAnalyze,
+      };
+      const saved = savedCampaignId
+        ? await marketmindApi.updateCampaignBrief(savedCampaignId, payload)
+        : await marketmindApi.createCampaignBrief(payload);
+      setSavedCampaignId(saved.campaign_id);
+      setPersistenceStatus('saved');
+      setPersistenceMessage(`Saved (${saved.business_name})`);
+      onBriefSaved?.(saved);
+      return saved;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to save Campaign Brief.';
+      setPersistenceStatus('error');
+      setPersistenceMessage(msg);
+      notify({
+        title: 'Failed to save Campaign Brief',
+        description: msg,
+        variant: 'error',
+      });
+      return null;
+    }
+  };
+
+  const handleSaveDraft = async () => {
+    const cleaned = buildValidatedInput();
+    if (!cleaned) return;
+    const saved = await persistBrief(cleaned, false);
+    if (saved) {
+      notify({
+        title: 'Campaign Brief saved',
+        description: `${saved.business_name} persisted to SQLite.`,
+        variant: 'success',
+      });
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleaned = buildValidatedInput();
+    if (!cleaned) return;
+
+    await persistBrief(cleaned, true);
 
     const created = await startWorkflow(cleaned);
     if (created) {
@@ -152,15 +294,34 @@ export function CampaignBriefForm() {
               structured marketing plan and simulation.
             </CardDescription>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-            onClick={handleReset}
-          >
-            Clear Form
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {persistenceStatus !== 'idle' && (
+              <Badge
+                variant={
+                  persistenceStatus === 'saved'
+                    ? 'emerald'
+                    : persistenceStatus === 'error'
+                      ? 'danger'
+                      : 'info'
+                }
+              >
+                {persistenceStatus === 'loading'
+                  ? 'Loading brief...'
+                  : persistenceStatus === 'saving'
+                    ? 'Saving...'
+                    : (persistenceMessage ?? 'Saved')}
+              </Badge>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+              onClick={handleReset}
+            >
+              New Brief
+            </Button>
+          </div>
         </div>
       </CardHeader>
 
@@ -249,7 +410,6 @@ export function CampaignBriefForm() {
               }
               options={[
                 { value: 'PENDING', label: 'Pause for review before simulation (Recommended)' },
-                { value: 'APPROVED', label: 'Run full strategy & forecast simulation immediately' },
                 {
                   value: 'REVISION_REQUESTED',
                   label: 'Hold draft for team revision',
@@ -263,9 +423,10 @@ export function CampaignBriefForm() {
             <Input
               label="Proposed budget (₹)"
               type="number"
-              min={1}
-              step={500}
-              placeholder="e.g., 10000"
+              min={MIN_CAMPAIGN_BUDGET}
+              max={MAX_CAMPAIGN_BUDGET}
+              step="any"
+              placeholder="e.g., 12000"
               monospace
               required
               value={formState.total_budget || ''}
@@ -399,14 +560,25 @@ export function CampaignBriefForm() {
               Simulation only. No live ads are published, no real money is spent, and no external
               emails are sent.
             </p>
-            <Button
-              type="submit"
-              variant="primary"
-              isLoading={isRunningWorkflow}
-              leftIcon={<Play className="h-4 w-4" />}
-            >
-              Generate Marketing Plan
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                isLoading={persistenceStatus === 'saving'}
+                leftIcon={<Save className="h-4 w-4" />}
+                onClick={() => void handleSaveDraft()}
+              >
+                Save Draft
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={isRunningWorkflow || persistenceStatus === 'saving'}
+                leftIcon={<Play className="h-4 w-4" />}
+              >
+                Generate Marketing Plan
+              </Button>
+            </div>
           </div>
         </form>
       </CardContent>

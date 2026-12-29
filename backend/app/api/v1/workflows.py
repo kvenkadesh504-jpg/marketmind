@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from app.agents.analytics_optimizer_agent import (
     _evaluate_ab_from_forecast_rows,
     compute_kpis_from_rows,
+    diagnose_and_optimize_reach,
     separate_forecast_and_actual_rows,
 )
 from app.api.deps import get_app_settings
@@ -22,6 +23,8 @@ from app.models.schemas import (
     FinalMarketingReport,
     IterateWorkflowRequest,
     KpiSummaryItem,
+    ReachOptimizationInput,
+    ReachOptimizationResponse,
     WorkflowAnalyticsResponse,
     WorkflowRunDetailResponse,
     WorkflowRunListResponse,
@@ -117,6 +120,18 @@ def submit_human_approval(
     if updated_state is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow run not found.")
     return _state_to_detail_response(run_id, updated_state)
+
+
+@router.get("/analytics/low-reach-demo", response_model=ReachOptimizationResponse)
+def get_low_reach_demo_analytics() -> ReachOptimizationResponse:
+    """Return the Hari T-Shirt Store simulated low target audience reach diagnostic scenario."""
+    return diagnose_and_optimize_reach(ReachOptimizationInput())
+
+
+@router.post("/analytics/optimize-reach", response_model=ReachOptimizationResponse)
+def analyze_and_optimize_reach(payload: ReachOptimizationInput) -> ReachOptimizationResponse:
+    """Validate campaign reach metrics, detect bottlenecks, and generate AI optimization recommendations."""
+    return diagnose_and_optimize_reach(payload)
 
 
 @router.get("/{run_id}/analytics", response_model=WorkflowAnalyticsResponse)

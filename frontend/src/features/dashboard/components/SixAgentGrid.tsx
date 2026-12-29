@@ -233,67 +233,70 @@ export function SixAgentGrid() {
         </div>
       </div>
 
-      {activeRun && (
-        <Card variant="navy" padding="sm">
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-sm">Human Approval Checkpoint</CardTitle>
-                <CardDescription className="text-xs">
-                  Approve to run campaign simulation and performance forecasts, or request revisions
-                  / reject.
-                </CardDescription>
+      {activeRun &&
+        activeRun.workflow_status === 'AWAITING_HUMAN_APPROVAL' &&
+        (activeRun.approval_status === 'PENDING' ||
+          activeRun.approval_status === 'REVISION_REQUESTED') && (
+          <Card variant="navy" padding="sm">
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-sm">Human Approval Checkpoint</CardTitle>
+                  <CardDescription className="text-xs">
+                    Approve to run campaign simulation and performance forecasts, or request
+                    revisions / reject.
+                  </CardDescription>
+                </div>
+                <Badge variant="neutral">{formatWorkflowStatus(activeRun.workflow_status)}</Badge>
               </div>
-              <Badge variant="neutral">{formatWorkflowStatus(activeRun.workflow_status)}</Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="flex min-w-0 flex-col gap-3 pt-3 sm:flex-row sm:items-end">
-            <div className="min-w-0 flex-1">
-              <Input
-                label="Reviewer note (optional)"
-                placeholder="e.g., Approved for campaign simulation preview"
-                value={feedbackNote}
-                onChange={(e) => setFeedbackNote(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-wrap gap-2 shrink-0">
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={isGuardBlocked}
-                title={
-                  isGuardBlocked
-                    ? 'Blocked by Brand Guard — resolve prohibited claims before approving.'
-                    : undefined
-                }
-                isLoading={isSubmittingApproval}
-                leftIcon={<CheckCircle2 className="h-4 w-4" />}
-                onClick={() => void handleApproval('APPROVED')}
-              >
-                Approve
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                isLoading={isSubmittingApproval}
-                leftIcon={<RotateCcw className="h-4 w-4" />}
-                onClick={() => void handleApproval('REVISION_REQUESTED')}
-              >
-                Request Revision
-              </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                isLoading={isSubmittingApproval}
-                leftIcon={<XCircle className="h-4 w-4" />}
-                onClick={() => setConfirmRejectOpen(true)}
-              >
-                Reject
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+            </CardHeader>
+            <CardContent className="flex min-w-0 flex-col gap-3 pt-3 sm:flex-row sm:items-end">
+              <div className="min-w-0 flex-1">
+                <Input
+                  label="Reviewer note (optional)"
+                  placeholder="e.g., Approved for campaign simulation preview"
+                  value={feedbackNote}
+                  onChange={(e) => setFeedbackNote(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={isGuardBlocked}
+                  title={
+                    isGuardBlocked
+                      ? 'Blocked by Brand Guard — resolve prohibited claims before approving.'
+                      : undefined
+                  }
+                  isLoading={isSubmittingApproval}
+                  leftIcon={<CheckCircle2 className="h-4 w-4" />}
+                  onClick={() => void handleApproval('APPROVED')}
+                >
+                  Approve
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  isLoading={isSubmittingApproval}
+                  leftIcon={<RotateCcw className="h-4 w-4" />}
+                  onClick={() => void handleApproval('REVISION_REQUESTED')}
+                >
+                  Request Revision
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  isLoading={isSubmittingApproval}
+                  leftIcon={<XCircle className="h-4 w-4" />}
+                  onClick={() => setConfirmRejectOpen(true)}
+                >
+                  Reject
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
       {activeRun && (
         <Modal

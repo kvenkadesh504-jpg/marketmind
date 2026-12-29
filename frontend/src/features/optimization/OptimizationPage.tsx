@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { ArrowLeft, Lightbulb, RotateCcw, ShieldCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useToast } from '@/app/useToast';
@@ -11,7 +12,14 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Skeleton,
 } from '@/components/ui';
+
+const ReachDiagnosticPanel = lazy(() =>
+  import('@/features/analytics/ReachDiagnosticPanel').then((m) => ({
+    default: m.ReachDiagnosticPanel,
+  })),
+);
 
 export function OptimizationPage() {
   const navigate = useNavigate();
@@ -153,6 +161,10 @@ export function OptimizationPage() {
           </Card>
         </div>
       )}
+
+      <Suspense fallback={<Skeleton className="h-64" />}>
+        <ReachDiagnosticPanel />
+      </Suspense>
     </div>
   );
 }

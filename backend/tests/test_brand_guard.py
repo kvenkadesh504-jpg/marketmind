@@ -110,11 +110,11 @@ def test_brand_guard_rejects_paraphrased_and_custom_prohibited_claims() -> None:
 
 def test_brand_guard_rag_similarity_does_not_approve_ungrounded_claim() -> None:
     decision, reasons = evaluate_claim_safety(
-        "Unlock new momentum in your weekly schedule.",
+        "Proven 2x faster workflow with 99.9% uptime.",
         retrieved_chunks=[{"is_approved_claim": True, "score": 0.99}],
     )
     assert decision == "REVIEW"
-    assert any("approved claim rules" in r for r in reasons)
+    assert any("approved_claims" in r for r in reasons)
 
 
 def test_brand_guard_ab_pair_integrity_flags_multi_variable_change() -> None:
@@ -147,12 +147,12 @@ def test_brand_guard_review_pauses_then_persists_audit_on_approval(
             "variants": [
                 _compliant_variant(
                     "01-A",
-                    body_copy="Learn Python fundamentals with guided practical exercises.",
+                    body_copy="Clinically proven 3x faster results in every session.",
                     cta="Explore Courses",
                 ),
                 _compliant_variant(
                     "01-B",
-                    body_copy="Learn Python fundamentals with guided practical exercises.",
+                    body_copy="Clinically proven 3x faster results in every session.",
                     cta="Register for a Free Introductory Session",
                 ),
             ],
@@ -187,7 +187,7 @@ def test_brand_guard_review_pauses_then_persists_audit_on_approval(
     assert approved_state["campaign_status"] == "SIMULATED_COMPLETED"
     assert approved_state["review_override_acknowledged"] is True
     assert approved_state["approval_feedback_note"] == "M1 confirmed practical exercises"
-    assert any("guided practical exercises" in r for r in approved_state["review_reasons"])
+    assert any("Unapproved factual/promotional claim" in r for r in approved_state["review_reasons"])
     assert any(
         entry.get("stage") == "Human Approval Review Acknowledged"
         for entry in approved_state["execution_trace"]
@@ -213,12 +213,12 @@ def test_review_approval_audit_parity_initial_vs_resume(monkeypatch, tmp_path: P
             "variants": [
                 _compliant_variant(
                     "01-A",
-                    body_copy="Learn Python fundamentals with guided practical exercises.",
+                    body_copy="Clinically proven 3x faster results in every session.",
                     cta="Explore Courses",
                 ),
                 _compliant_variant(
                     "01-B",
-                    body_copy="Learn Python fundamentals with guided practical exercises.",
+                    body_copy="Clinically proven 3x faster results in every session.",
                     cta="Register for a Free Introductory Session",
                 ),
             ],
@@ -228,11 +228,21 @@ def test_review_approval_audit_parity_initial_vs_resume(monkeypatch, tmp_path: P
 
     monkeypatch.setattr("app.orchestration.graph.run_content_agent", _review_content)
 
-    # Initial execution with REVIEW + APPROVED
+    # Phase 0: Both initial and explicit PENDING runs pause at Human Approval, then resume with APPROVED
     approved_input = BusinessGoalInput(
         **{**CODEUP_DEFAULT_INPUT.model_dump(), "human_approval_decision": "APPROVED"}
     )
-    init_run_id, init_state = run_marketing_workflow(approved_input, persist=True, db_path=db_path)
+    init_run_id, paused_state = run_marketing_workflow(approved_input, persist=True, db_path=db_path)
+    assert paused_state["approval_status"] == "PENDING"
+    assert paused_state["execution_output"] == {}
+    init_state = resume_workflow_after_approval(
+        init_run_id,
+        "APPROVED",
+        feedback_note="Initial review approval",
+        persist=True,
+        db_path=db_path,
+    )
+    assert init_state is not None
 
     # Resume execution: PENDING -> APPROVED
     pending_input = BusinessGoalInput(
@@ -254,7 +264,7 @@ def test_review_approval_audit_parity_initial_vs_resume(monkeypatch, tmp_path: P
     assert len(resume_ack) == 1
     assert "decision=APPROVED" in init_ack[0]["detail"]
     assert "review_override_acknowledged=True" in init_ack[0]["detail"]
-    assert "guided practical exercises" in init_ack[0]["detail"]
+    assert "Unapproved factual/promotional claim" in init_ack[0]["detail"]
     assert "decision=APPROVED" in resume_ack[0]["detail"]
     assert "review_override_acknowledged=True" in resume_ack[0]["detail"]
     assert "note=Parity check approval" in resume_ack[0]["detail"]
@@ -444,14 +454,15 @@ def test_ab_evaluation_uses_actual_per_variant_rows_and_separates_real_rows() ->
     assert kpis["ROAS"]["numeric_value"] is None
     assert "A=20, B=25" in output["ab_test_assessment"]
 
-    # When both variants meet >=30 threshold, winner can be computed from real per-variant rows.
+    # When both variants meet >=30 threshold, lift >= 0.005, and p < 0.05, winner is declared.
     sufficient_eval = _evaluate_ab_from_forecast_rows(
         [
             {"ad_variant": "01-A", "registrations": 32, "landing_page_visitors": 400},
-            {"ad_variant": "01-B", "registrations": 45, "landing_page_visitors": 400},
+            {"ad_variant": "01-B", "registrations": 60, "landing_page_visitors": 400},
         ]
     )
     assert sufficient_eval["has_sufficient_data"] is True
+    assert sufficient_eval["p_value"] < 0.05
     assert sufficient_eval["winner"] == "01-B"
 
 
@@ -637,7 +648,12 @@ def test_campaign_planning_service_duration_ms_and_duplicate_execution_guard(tmp
     approved_input = BusinessGoalInput(
         **{**CODEUP_DEFAULT_INPUT.model_dump(), "human_approval_decision": "APPROVED"}
     )
-    run_id, state = run_marketing_workflow(approved_input, persist=True, db_path=db_file)
+    run_id, paused_state = run_marketing_workflow(approved_input, persist=True, db_path=db_file)
+    assert paused_state["approval_status"] == "PENDING"
+    assert paused_state["execution_output"] == {}
+
+    state = resume_workflow_after_approval(run_id, "APPROVED", persist=True, db_path=db_file)
+    assert state is not None
 
     plan = state["campaign_plan_output"]
     assert plan["component_name"] == "Campaign Planning Service"
@@ -659,6 +675,40 @@ def test_campaign_planning_service_duration_ms_and_duplicate_execution_guard(tmp
     assert len(resumed_again["execution_trace"]) == trace_len_before
 
 
+def test_brand_guard_multi_domain_phase1_rules() -> None:
+    # Healthcare: cure claim -> REJECT
+    cure_decision, _ = evaluate_claim_safety("This medicine cures diabetes permanently")
+    assert cure_decision == "REJECT"
+
+    # Education / Employment: job guarantee -> REJECT
+    job_decision, _ = evaluate_claim_safety("We guarantee you a job")
+    assert job_decision == "REJECT"
+
+    # Retail: factual/promotional claim without approved_claims -> REVIEW; with approved_claims -> PASS
+    retail_review, _ = evaluate_claim_safety("Unmatched durability for daily commuters")
+    assert retail_review == "REVIEW"
+    retail_pass, _ = evaluate_claim_safety(
+        "Explore breathable linen shirts crafted for warm weather.",
+    )
+    assert retail_pass == "PASS"
+
+    # SaaS: numeric claim unapproved -> REVIEW; backed by approved_claims -> PASS
+    saas_review, _ = evaluate_claim_safety("Deploy 40% faster with automated incident routing")
+    assert saas_review == "REVIEW"
+    saas_pass, _ = evaluate_claim_safety(
+        "Deploy 40% faster with automated incident routing",
+        approved_claims=["Deploy 40% faster"],
+    )
+    assert saas_pass == "PASS"
+
+    # User-supplied prohibited_claims -> REJECT
+    custom_reject, _ = evaluate_claim_safety(
+        "Try our new seasonal blend today.",
+        prohibited_claims=["seasonal blend"],
+    )
+    assert custom_reject == "REJECT"
+
+
 def test_brand_guard_unsupported_quality_claim_and_budget_reconciliation() -> None:
     # Unsupported durability/quality claim without approved_claims triggers REVIEW
     decision, reasons = evaluate_claim_safety(
@@ -666,7 +716,7 @@ def test_brand_guard_unsupported_quality_claim_and_budget_reconciliation() -> No
         retrieved_chunks=[],
     )
     assert decision == "REVIEW"
-    assert any("Unsupported claim" in r for r in reasons)
+    assert any("approved_claims" in r or "Unapproved" in r for r in reasons)
 
     # Explicit user-supplied approved_claims allows PASS when no prohibited patterns exist
     approved_decision, _ = evaluate_claim_safety(
