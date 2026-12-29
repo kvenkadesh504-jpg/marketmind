@@ -39,3 +39,5 @@ __pycache__/
 *.db-shm
 *.db-wal
 backend/app/database/chroma/
+
+docker-compose.override.yml
