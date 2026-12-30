@@ -93,6 +93,39 @@ export function CampaignsPage() {
 
   const channels = useMemo(() => Array.from(new Set(simRows.map((r) => r.channel))), [simRows]);
 
+  const dailyProgressRows = useMemo(() => {
+    const byDate = new Map<
+      string,
+      { date: string; impressions: number; clicks: number; conversions: number; spend: number }
+    >();
+    for (const row of simRows) {
+      const key = row.date || 'Day';
+      const cur = byDate.get(key) ?? {
+        date: key,
+        impressions: 0,
+        clicks: 0,
+        conversions: 0,
+        spend: 0,
+      };
+      cur.impressions += row.impressions ?? 0;
+      cur.clicks += row.clicks ?? 0;
+      cur.conversions += row.registrations ?? 0;
+      cur.spend += row.spend ?? 0;
+      byDate.set(key, cur);
+    }
+    return Array.from(byDate.values());
+  }, [simRows]);
+
+  const totalSimConversions = useMemo(
+    () => simRows.reduce((sum, r) => sum + (r.registrations ?? 0), 0),
+    [simRows],
+  );
+  const totalSimSpend = useMemo(
+    () => simRows.reduce((sum, r) => sum + (r.spend ?? 0), 0),
+    [simRows],
+  );
+  const calendarPhases = activeRun?.strategy_output?.calendar_phases ?? [];
+
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return simRows.filter((r) => {
@@ -102,6 +135,25 @@ export function CampaignsPage() {
       return matchesChannel && matchesQuery;
     });
   }, [simRows, searchQuery, channelFilter]);
+
+  const channelVariantSummary = useMemo(() => {
+    const map = new Map<string, ApiSimulatedChannelRow>();
+    for (const r of filteredRows) {
+      const key = `${r.channel}::${r.ad_variant}`;
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, { ...r });
+      } else {
+        existing.impressions += r.impressions;
+        existing.clicks += r.clicks;
+        existing.landing_page_visitors += r.landing_page_visitors;
+        existing.leads += r.leads;
+        existing.registrations += r.registrations;
+        existing.spend = Number((existing.spend + r.spend).toFixed(2));
+      }
+    }
+    return Array.from(map.values());
+  }, [filteredRows]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -230,6 +282,97 @@ export function CampaignsPage() {
             </Card>
           )}
 
+          {/* 30-Day Progress & Phased Schedule */}
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-semibold text-text-primary">
+                {activeRun.campaign_duration_days}-Day Progress &amp; Schedule
+              </h2>
+              <Badge variant={simRows.length > 0 ? 'warning' : 'violet'}>
+                {simRows.length > 0 ? 'SIMULATED FORECAST' : 'PLANNED SCHEDULE'}
+              </Badge>
+            </div>
+
+            {calendarPhases.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {calendarPhases.map((phase) => (
+                  <div
+                    key={`${phase.days}-${phase.focus}`}
+                    className="rounded-[6px] border border-deep-blue bg-surface p-3.5 text-xs"
+                  >
+                    <span className="font-mono font-semibold text-cobalt">{phase.days}</span>
+                    <p className="mt-1 font-semibold text-text-primary">{phase.focus}</p>
+                    <p className="mt-0.5 text-text-secondary">{phase.content}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {simRows.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CardTitle className="text-base">
+                      Day-by-Day {activeRun.campaign_duration_days}-Day Forecast Progress
+                    </CardTitle>
+                    <span className="font-mono text-xs text-text-secondary">
+                      {totalSimConversions.toLocaleString('en-IN')} /{' '}
+                      {activeRun.target_registrations.toLocaleString('en-IN')} target conversions ·{' '}
+                      {formatInrCurrency(totalSimSpend)} /{' '}
+                      {formatInrCurrency(activeRun.total_budget)}
+                    </span>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="max-h-72 overflow-y-auto rounded-[5px] border border-deep-blue">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead className="sticky top-0 border-b border-deep-blue bg-surface-elevated">
+                        <tr>
+                          <th className="px-3 py-2 font-semibold text-text-secondary">
+                            Day / Date
+                          </th>
+                          <th className="px-3 py-2 text-right font-semibold text-text-secondary">
+                            Impressions
+                          </th>
+                          <th className="px-3 py-2 text-right font-semibold text-text-secondary">
+                            Clicks
+                          </th>
+                          <th className="px-3 py-2 text-right font-semibold text-text-secondary">
+                            Conversions
+                          </th>
+                          <th className="px-3 py-2 text-right font-semibold text-text-secondary">
+                            Spend (Simulated)
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-deep-blue/75 font-mono">
+                        {dailyProgressRows.map((d) => (
+                          <tr key={d.date}>
+                            <td className="px-3 py-2 font-sans font-medium text-text-primary">
+                              {d.date}
+                            </td>
+                            <td className="px-3 py-2 text-right text-text-primary">
+                              {d.impressions.toLocaleString('en-IN')}
+                            </td>
+                            <td className="px-3 py-2 text-right text-text-primary">
+                              {d.clicks.toLocaleString('en-IN')}
+                            </td>
+                            <td className="px-3 py-2 text-right font-semibold text-emerald">
+                              {d.conversions.toLocaleString('en-IN')}
+                            </td>
+                            <td className="px-3 py-2 text-right text-text-primary">
+                              {formatInrCurrency(d.spend)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </section>
+
           <section className="flex flex-col gap-3">
             <h2 className="font-display text-lg font-semibold text-text-primary">
               Channel Budget Allocation
@@ -247,7 +390,7 @@ export function CampaignsPage() {
           <section className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-semibold text-text-primary">
-                Simulated Channel Projections ({filteredRows.length})
+                Simulated Channel Projections ({channelVariantSummary.length})
               </h2>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
@@ -288,58 +431,14 @@ export function CampaignsPage() {
             </div>
 
             <DataTable
-              caption="Simulated campaign execution rows"
+              caption="Simulated campaign execution summary by channel and variant"
               columns={simColumns}
-              data={filteredRows}
+              data={channelVariantSummary}
               getRowKey={(r) => `${r.channel}-${r.ad_variant}`}
               emptyTitle="Simulation has not run yet"
               emptyDescription="Approve this campaign in Strategy Workflow to generate simulated channel projections. No real ads or emails are sent."
             />
           </section>
-
-          {activeRun.execution_output.signup_form_rules && (
-            <Card variant="navy">
-              <CardHeader>
-                <CardTitle className="text-base">Consent &amp; Sign-Up Form Rules</CardTitle>
-                <CardDescription>
-                  Email opt-in defaults to unchecked, and each unique email counts once.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3">
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                  {Object.entries(activeRun.execution_output.signup_form_rules).map(
-                    ([key, value]) => (
-                      <div
-                        key={key}
-                        className="flex flex-col gap-0.5 rounded-[4px] border border-deep-blue bg-surface px-3.5 py-2.5 text-xs"
-                      >
-                        <span className="font-medium capitalize text-text-muted">
-                          {key.replaceAll('_', ' ')}
-                        </span>
-                        <span className="font-medium text-text-primary">
-                          {Array.isArray(value)
-                            ? value.join(', ')
-                            : typeof value === 'boolean'
-                              ? value
-                                ? 'Yes'
-                                : 'No'
-                              : String(value)}
-                        </span>
-                      </div>
-                    ),
-                  )}
-                </div>
-                <details className="rounded-[4px] border border-deep-blue bg-surface">
-                  <summary className="cursor-pointer px-3.5 py-2 text-xs font-medium text-text-muted hover:text-text-primary">
-                    Technical JSON
-                  </summary>
-                  <pre className="overflow-x-auto border-t border-deep-blue p-3.5 font-mono text-xs text-text-secondary">
-                    {JSON.stringify(activeRun.execution_output.signup_form_rules, null, 2)}
-                  </pre>
-                </details>
-              </CardContent>
-            </Card>
-          )}
         </>
       )}
     </div>

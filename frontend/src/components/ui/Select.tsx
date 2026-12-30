@@ -44,7 +44,7 @@ export function Select({
           aria-invalid={error ? true : undefined}
           aria-describedby={helperText || error ? helperId : undefined}
           className={cn(
-            'h-10 w-full appearance-none rounded-[4px] border bg-surface pl-3 pr-9 text-sm text-text-primary',
+            'h-10 w-full appearance-none rounded-[4px] border bg-surface-elevated pl-3 pr-9 text-sm text-text-primary',
             'transition-colors duration-150 cursor-pointer',
             'focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/20',
             'disabled:opacity-50 disabled:cursor-not-allowed',

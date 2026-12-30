@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.agents.analytics_optimizer_agent import (
     _evaluate_ab_from_forecast_rows,
+    compute_campaign_reach_overview,
     compute_kpis_from_rows,
     diagnose_and_optimize_reach,
     separate_forecast_and_actual_rows,
@@ -159,6 +160,7 @@ def get_workflow_analytics(
     target_registrations = int(state.get("target_registrations", 100))
 
     if data_status == "REAL":
+        real_reach = compute_campaign_reach_overview(state, actual_rows, data_status="REAL")
         if not actual_rows:
             return WorkflowAnalyticsResponse(
                 run_id=run_id,
@@ -171,6 +173,7 @@ def get_workflow_analytics(
                 ab_test_assessment="No verified live A/B conversion records available yet.",
                 optimization_recommendations=[],
                 feedback_to_strategy="",
+                reach_overview=real_reach,
             )
 
         real_period = f"Verified Actuals (Day 1–{duration})"
@@ -209,8 +212,12 @@ def get_workflow_analytics(
             ab_test_assessment=str(real_ab["assessment"]),
             optimization_recommendations=real_recs,
             feedback_to_strategy=real_feedback,
+            reach_overview=real_reach,
         )
 
+    sim_reach = compute_campaign_reach_overview(
+        state, separated["forecast_rows"], data_status="SIMULATED"
+    )
     analytics_output = state.get("analytics_output") or {}
     if not analytics_output:
         return WorkflowAnalyticsResponse(
@@ -224,6 +231,7 @@ def get_workflow_analytics(
             ab_test_assessment="Forecast analytics awaiting Human Approval.",
             optimization_recommendations=[],
             feedback_to_strategy="",
+            reach_overview=sim_reach,
         )
 
     kpis = [KpiSummaryItem(**item) for item in analytics_output.get("kpis", [])]
@@ -238,6 +246,7 @@ def get_workflow_analytics(
         ab_test_assessment=str(analytics_output.get("ab_test_assessment", "")),
         optimization_recommendations=list(analytics_output.get("optimization_recommendations") or []),
         feedback_to_strategy=str(analytics_output.get("feedback_to_strategy") or ""),
+        reach_overview=sim_reach,
     )
 
 
@@ -264,7 +273,12 @@ def download_workflow_report_pdf(
     if record is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow run not found.")
     report_data = record.get("final_report") or {}
-    pdf_bytes = build_report_pdf_bytes(report_data)
+    pdf_bytes = build_report_pdf_bytes(
+        report_data,
+        state=record.get("state"),
+        run_id=run_id,
+        created_at=str(record.get("created_at") or ""),
+    )
     raw_name = str(report_data.get("business_name") or "marketmind").lower()
     slug = re.sub(r"[^a-z0-9]+", "-", raw_name).strip("-") or "marketmind"
     return Response(
@@ -292,6 +306,7 @@ def record_verified_actuals(
             "channel": entry.channel.strip(),
             "ad_variant": entry.ad_variant.strip(),
             "impressions": entry.impressions,
+            "people_reached": entry.people_reached,
             "clicks": entry.clicks,
             "landing_page_visitors": entry.landing_page_visitors,
             "leads": entry.leads,

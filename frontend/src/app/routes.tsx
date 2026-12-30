@@ -71,6 +71,7 @@ export function AppRoutes() {
     <Suspense fallback={<RouteLoadingFallback />}>
       <Routes>
         <Route path="/" element={<CommandCenterPage />} />
+        <Route path="/new-campaign" element={<WorkspacePage />} />
         <Route path="/workspace" element={<WorkspacePage />} />
         <Route path="/workflow" element={<WorkflowPage />} />
         <Route path="/agents" element={<AgentsWorkbenchPage />} />
@@ -78,6 +79,7 @@ export function AppRoutes() {
         <Route path="/content" element={<ContentStudioPage />} />
         <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="/optimization" element={<OptimizationPage />} />
+        <Route path="/settings" element={<IntegrationsPage />} />
         <Route path="/integrations" element={<IntegrationsPage />} />
         <Route path="/reports" element={<ReportsHistoryPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -11,6 +11,7 @@ from app.models.schemas import (
     ABTestResult,
     AnalyticsOutput,
     BeforeAfterMetricRow,
+    CampaignReachOverview,
     KpiSummaryItem,
     OptimizationRecommendationItem,
     ReachMetricStatus,
@@ -362,18 +363,50 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
     ab_evaluation = _evaluate_ab_from_forecast_rows(rows)
 
     def _offline_narrative() -> _OptimizationNarrative:
+        if registrations > target_registrations * 3:
+            rec_primary = (
+                f"Warning: Simulated forecast ({registrations:,}) is over 3x your target "
+                f"({target_registrations:,}) on ₹{total_budget:,.0f}. Simulation assumptions (CPC or conversion rate) "
+                "may be unrealistic — validate actual landing-page conversion rates with a small test budget before scaling."
+            )
+            feedback_action = (
+                f"Forecast ({registrations:,}) exceeds 3x target ({target_registrations:,}); "
+                "audit CPC/CVR assumptions and verify lead quality on a controlled initial spend."
+            )
+        elif registrations > target_registrations:
+            rec_primary = (
+                f"Projected conversions ({registrations:,}) exceed your target ({target_registrations:,}) on "
+                f"₹{total_budget:,.0f}; focus on lead quality, sales follow-up speed, and verifying real CPL rather than cutting channels."
+            )
+            feedback_action = (
+                f"Target exceeded ({registrations:,} vs {target_registrations:,}); "
+                "prioritize lead qualification and conversion tracking accuracy in the next iteration."
+            )
+        elif registrations == target_registrations:
+            rec_primary = (
+                f"Projected conversions ({registrations:,}) match your target ({target_registrations:,}) on "
+                f"₹{total_budget:,.0f}; monitor early actual CPL and creative engagement to hold pace."
+            )
+            feedback_action = (
+                "Target is on pace under modeled assumptions; monitor lead quality and creative fatigue."
+            )
+        else:
+            rec_primary = (
+                f"Projected conversions ({registrations:,}) fall below target ({target_registrations:,}) on "
+                f"₹{total_budget:,.0f}; prioritize lower-CPC organic/community channels and tighter search intent to close the gap."
+            )
+            feedback_action = (
+                "Shift marginal budget toward lower-CPC organic community & consented email channels while tightening Search keyword intent."
+            )
+
         recommendations = [
-            (
-                f"Projected conversions reached {registrations} vs. target {target_registrations} on "
-                f"₹{total_budget:,.0f}; prioritize lower-CPC organic and community channels to reduce CPL."
-            ),
-            "Hold A/B test winner declaration until each variant achieves sufficient sample conversions.",
+            rec_primary,
+            "Hold A/B test winner declaration until each variant achieves at least 30 conversions and p < 0.05.",
             "Keep Forecast / Estimated Results strictly separated from Verified Actuals.",
         ]
         feedback = (
             f"Forecast / Estimated Results feedback to Strategy: Estimated CPL is ₹{cpl:,.2f} "
-            f"(target {cpl_target_display}). "
-            "Shift marginal budget toward organic community & consented email channels while tightening Search keyword intent."
+            f"(target {cpl_target_display}). {feedback_action}"
             if cpl is not None
             else "Forecast / Estimated Results feedback to Strategy: Insufficient estimated clicks to compute CPL."
         )
@@ -382,13 +415,24 @@ def run_analytics_optimizer_agent(state: dict[str, Any]) -> dict[str, Any]:
             feedback_to_strategy=feedback,
         )
 
+    ratio_note = (
+        "Forecast is over 3x target — warn that simulation assumptions may be unrealistic."
+        if target_registrations > 0 and registrations > target_registrations * 3
+        else "Target exceeded — do NOT suggest fixes for a shortfall; focus on lead quality and verification."
+        if registrations > target_registrations
+        else "Forecast is below target — suggest ways to close the shortfall."
+    )
     narrative_result = get_llm_gateway().generate_structured(
         system_instruction=(
             "You are the Analytics & Optimization Agent. Provide concise optimization recommendations "
-            "based ONLY on the computed forecast metrics. Never invent ROAS or declare an A/B winner."
+            "based ONLY on the computed forecast metrics vs target. "
+            "If the target is exceeded, do NOT suggest fixes for a shortfall. "
+            "If the forecast is over 3x the target, warn that simulation assumptions may be unrealistic. "
+            "Never invent ROAS or declare an A/B winner."
         ),
         prompt=(
             f"Period: {reporting_period}\nRegistrations: {registrations}/{target_registrations}\n"
+            f"Guidance: {ratio_note}\n"
             f"CPL: {cpl}\nA/B status: {ab_evaluation['assessment']}"
         ),
         schema=_OptimizationNarrative,
@@ -706,7 +750,9 @@ def diagnose_and_optimize_reach(payload: ReachOptimizationInput) -> ReachOptimiz
     )
 
     # Simulated Before vs After projection (strictly SIMULATED PROJECTION – NOT ACTUAL RESULTS)
-    projected_reach_pct = round(min(payload.target_reach_pct, max(reach_pct, payload.target_reach_pct * 0.92)), 1)
+    projected_reach_pct = round(
+        max(reach_pct, min(100.0, payload.target_reach_pct * 0.92)), 1
+    )
     projected_impressions = max(payload.impressions, int(round(payload.target_impressions * 0.92)))
     projected_ctr_pct = round(min(payload.target_ctr_pct, max(ctr_pct, payload.target_ctr_pct * 0.925)), 2)
     projected_clicks = max(payload.clicks, int(round(projected_impressions * (projected_ctr_pct / 100.0))))
@@ -717,6 +763,9 @@ def diagnose_and_optimize_reach(payload: ReachOptimizationInput) -> ReachOptimiz
     )
     projected_budget_spent = max(payload.budget_spent, round(payload.total_budget * 0.95, 2))
 
+    reach_delta = projected_reach_pct - reach_pct
+    ctr_delta = projected_ctr_pct - ctr_pct
+
     before_after = [
         BeforeAfterMetricRow(
             metric="Audience Reach (%)",
@@ -724,7 +773,7 @@ def diagnose_and_optimize_reach(payload: ReachOptimizationInput) -> ReachOptimiz
             before_numeric=reach_pct,
             after_projected_value=f"{projected_reach_pct:.1f}%",
             after_projected_numeric=projected_reach_pct,
-            delta_display=f"+{projected_reach_pct - reach_pct:.1f} pp (est.)",
+            delta_display=f"{reach_delta:+.1f} pp (est.)",
         ),
         BeforeAfterMetricRow(
             metric="Impressions",
@@ -732,7 +781,7 @@ def diagnose_and_optimize_reach(payload: ReachOptimizationInput) -> ReachOptimiz
             before_numeric=float(payload.impressions),
             after_projected_value=f"{projected_impressions:,}",
             after_projected_numeric=float(projected_impressions),
-            delta_display=f"+{projected_impressions - payload.impressions:,} (est.)",
+            delta_display=f"{projected_impressions - payload.impressions:+,} (est.)",
         ),
         BeforeAfterMetricRow(
             metric="Clicks",
@@ -740,7 +789,7 @@ def diagnose_and_optimize_reach(payload: ReachOptimizationInput) -> ReachOptimiz
             before_numeric=float(payload.clicks),
             after_projected_value=f"{projected_clicks:,}",
             after_projected_numeric=float(projected_clicks),
-            delta_display=f"+{projected_clicks - payload.clicks:,} (est.)",
+            delta_display=f"{projected_clicks - payload.clicks:+,} (est.)",
         ),
         BeforeAfterMetricRow(
             metric="Click-Through Rate (CTR)",
@@ -748,7 +797,7 @@ def diagnose_and_optimize_reach(payload: ReachOptimizationInput) -> ReachOptimiz
             before_numeric=ctr_pct,
             after_projected_value=f"{projected_ctr_pct:.2f}%",
             after_projected_numeric=projected_ctr_pct,
-            delta_display=f"+{projected_ctr_pct - ctr_pct:.2f} pp (est.)",
+            delta_display=f"{ctr_delta:+.2f} pp (est.)",
         ),
         BeforeAfterMetricRow(
             metric="Customer Enquiries",
@@ -756,7 +805,7 @@ def diagnose_and_optimize_reach(payload: ReachOptimizationInput) -> ReachOptimiz
             before_numeric=float(payload.customer_enquiries),
             after_projected_value=f"{projected_enquiries:,}",
             after_projected_numeric=float(projected_enquiries),
-            delta_display=f"+{projected_enquiries - payload.customer_enquiries:,} (est.)",
+            delta_display=f"{projected_enquiries - payload.customer_enquiries:+,} (est.)",
         ),
         BeforeAfterMetricRow(
             metric="Budget Spent",
@@ -891,3 +940,70 @@ def evaluate_brief_analytics_readiness(
         ],
         "data_distinction_note": "Observed KPIs are computed strictly from Verified Actuals (REAL) rows.",
     }
+
+
+def compute_campaign_reach_overview(
+    state: dict[str, Any],
+    rows: list[dict[str, Any]],
+    *,
+    data_status: Literal["SIMULATED", "REAL"],
+) -> CampaignReachOverview:
+    """
+    Compute campaign-specific Target Audience, People Reached, Target Reach %, and Remaining Target.
+    Never fabricates verified actual reach; returns reach_available=False when reach data is missing.
+    """
+    target_audience_label = str(state.get("target_audience") or "Target audience").strip()
+    target_registrations = max(1, int(state.get("target_registrations", 100)))
+    raw_target_size = state.get("target_audience_size")
+    target_audience_size = (
+        int(raw_target_size)
+        if raw_target_size is not None and int(raw_target_size) > 0
+        else max(1000, target_registrations * 100)
+    )
+
+    explicit_reach = [
+        int(r["people_reached"])
+        for r in rows
+        if r.get("people_reached") is not None and int(r["people_reached"]) >= 0
+    ]
+
+    people_reached: int | None = None
+    if explicit_reach:
+        people_reached = sum(explicit_reach)
+    elif data_status == "SIMULATED" and rows:
+        total_impressions = sum(int(r.get("impressions", 0)) for r in rows)
+        if total_impressions > 0:
+            people_reached = min(target_audience_size, max(1, round(total_impressions / 1.4)))
+
+    label = "VERIFIED ACTUAL" if data_status == "REAL" else "SIMULATED"
+    if people_reached is None:
+        return CampaignReachOverview(
+            target_audience_label=target_audience_label,
+            target_audience_size=target_audience_size,
+            people_reached=None,
+            target_reach_pct=None,
+            remaining_target_audience=None,
+            reach_available=False,
+            data_status=data_status,
+            data_label=label,
+            status_message="Reach data unavailable",
+        )
+
+    target_reach_pct = round((people_reached / target_audience_size) * 100.0, 2)
+    remaining_target = max(0, target_audience_size - people_reached)
+    status_message = (
+        "Computed from verified actual reach metrics."
+        if data_status == "REAL"
+        else "Estimated from simulated campaign impressions (average frequency 1.4x)."
+    )
+    return CampaignReachOverview(
+        target_audience_label=target_audience_label,
+        target_audience_size=target_audience_size,
+        people_reached=people_reached,
+        target_reach_pct=target_reach_pct,
+        remaining_target_audience=remaining_target,
+        reach_available=True,
+        data_status=data_status,
+        data_label=label,
+        status_message=status_message,
+    )

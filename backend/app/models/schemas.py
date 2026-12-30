@@ -48,6 +48,7 @@ class ActualPerformanceEntry(BaseModel):
     channel: str = Field(min_length=1)
     ad_variant: str = Field(default="01-A", min_length=1)
     impressions: int = Field(ge=0)
+    people_reached: int | None = Field(default=None, ge=0)
     clicks: int = Field(ge=0)
     landing_page_visitors: int = Field(ge=0)
     leads: int = Field(ge=0, default=0)
@@ -368,6 +369,18 @@ class WorkflowRunDetailResponse(BaseModel):
     errors: list[str]
 
 
+class CampaignReachOverview(BaseModel):
+    target_audience_label: str
+    target_audience_size: int
+    people_reached: int | None = None
+    target_reach_pct: float | None = None
+    remaining_target_audience: int | None = None
+    reach_available: bool
+    data_status: Literal["SIMULATED", "REAL"]
+    data_label: str
+    status_message: str
+
+
 class WorkflowAnalyticsResponse(BaseModel):
     run_id: str
     data_status: Literal["SIMULATED", "REAL"]
@@ -379,6 +392,7 @@ class WorkflowAnalyticsResponse(BaseModel):
     ab_test_assessment: str
     optimization_recommendations: list[str]
     feedback_to_strategy: str
+    reach_overview: CampaignReachOverview | None = None
 
 
 class ReachOptimizationInput(BaseModel):

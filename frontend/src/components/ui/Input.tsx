@@ -45,7 +45,7 @@ export function Input({
           aria-invalid={error ? true : undefined}
           aria-describedby={helperText || error ? helperId : undefined}
           className={cn(
-            'h-10 w-full rounded-[4px] border bg-surface px-3 text-sm text-text-primary placeholder:text-text-muted',
+            'h-10 w-full rounded-[4px] border bg-surface-elevated px-3 text-sm text-text-primary placeholder:text-text-muted',
             'transition-colors duration-150',
             'focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/20',
             'disabled:opacity-50 disabled:cursor-not-allowed',

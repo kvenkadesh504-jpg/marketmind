@@ -23,30 +23,57 @@ import {
   formatWorkflowStatus,
 } from '@/lib';
 import { marketmindApi } from '@/services/api';
-import type { ApiFinalMarketingReport, WorkflowRunSummary } from '@/types';
+import type {
+  ApiFinalMarketingReport,
+  WorkflowRunDetailResponse,
+  WorkflowRunSummary,
+} from '@/types';
 
-function buildReportMarkdown(report: ApiFinalMarketingReport): string {
+function buildReportMarkdown(
+  report: ApiFinalMarketingReport,
+  run?: WorkflowRunDetailResponse | null,
+  createdAt?: string,
+): string {
   const recs = report.recommendations.map((r, i) => `${i + 1}. ${r}`).join('\n');
+  const kpiLines = report.kpis
+    .map(
+      (k) =>
+        `- **${k.kpi_name}:** ${k.value_display} (Target: ${k.target_display}) [${k.data_status}]`,
+    )
+    .join('\n');
+  const channels = (run?.strategy_output?.channel_split ?? [])
+    .map((c) => {
+      const amt = c.budget_inr ?? (report.total_budget * c.share_pct) / 100;
+      return `- **${c.channel}:** ${c.share_pct}% (${formatInrCurrency(amt)}) — ${c.role}`;
+    })
+    .join('\n');
   return [
-    `# ${report.business_name} — Campaign Intelligence Report`,
+    `# MARKETMIND AI — Campaign Executive Report`,
+    `**${report.business_name}** · ${report.location} · ${report.campaign_duration_days}-Day Campaign Plan`,
+    run
+      ? `- **Run ID:** ${run.run_id}${createdAt ? ` | **Date:** ${createdAt.slice(0, 10)}` : ''}`
+      : '',
     '',
-    `- **Location:** ${report.location}`,
-    `- **Duration:** ${report.campaign_duration_days} days`,
     `- **Proposed Budget:** ${formatInrCurrency(report.total_budget)}`,
-    `- **Data Basis:** ${report.data_label}`,
     `- **Brand Guard:** ${formatBrandGuardStatus(report.brand_guard_status)}`,
-    `- **Approval Status:** ${formatApprovalStatus(report.approval_status)}`,
+    `- **Human Approval:** ${formatApprovalStatus(report.approval_status)}`,
     '',
-    '## Executive Summary',
+    '## 1. Executive Summary (Forecast – Not Actual Results)',
     report.executive_summary,
     '',
-    '## Recommendations',
+    channels ? `## 5. Channel-wise Budget Allocation (PROPOSED)\n${channels}\n` : '',
+    kpiLines ? `## 8. Forecast Performance KPIs (SIMULATED)\n${kpiLines}\n` : '',
+    '## 9. AI Optimization Recommendations',
     recs || 'No recommendations recorded.',
     '',
-    '## Disclosure',
+    '## 10. Risks, Limitations & Next Steps',
+    'Begin with a controlled campaign test, collect actual advertising metrics, and compare actual performance against the forecast before scaling.',
+    '',
     report.disclaimer,
     '',
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 export function ReportsHistoryPage() {
@@ -61,6 +88,7 @@ export function ReportsHistoryPage() {
   const [loadingRunId, setLoadingRunId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [actionsOpen, setActionsOpen] = useState(false);
 
   useEffect(() => {
     if (!activeRun) return;
@@ -131,7 +159,8 @@ export function ReportsHistoryPage() {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
-    const blob = new Blob([buildReportMarkdown(report)], {
+    const activeSummary = runs.find((r) => r.run_id === activeRun?.run_id);
+    const blob = new Blob([buildReportMarkdown(report, activeRun, activeSummary?.created_at)], {
       type: 'text/markdown;charset=utf-8',
     });
     const url = URL.createObjectURL(blob);
@@ -253,44 +282,73 @@ export function ReportsHistoryPage() {
         title="Reports"
         description="Executive campaign intelligence summaries and searchable history across all saved marketing runs."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {report && (
-              <>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  isLoading={isDownloadingPdf}
-                  leftIcon={<Download className="h-3.5 w-3.5" />}
-                  onClick={() => void handleDownloadPdf()}
-                >
-                  Download PDF
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Download className="h-3.5 w-3.5" />}
-                  onClick={handleDownloadMarkdown}
-                >
-                  Export Summary
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Printer className="h-3.5 w-3.5" />}
-                  onClick={() => window.print()}
-                >
-                  Print
-                </Button>
-              </>
-            )}
+          <div className="relative">
             <Button
-              variant="secondary"
+              variant="primary"
               size="sm"
-              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-              onClick={() => void handleRefresh()}
+              isLoading={isDownloadingPdf}
+              rightIcon={
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${actionsOpen ? 'rotate-180' : ''}`}
+                />
+              }
+              onClick={() => setActionsOpen((prev) => !prev)}
             >
-              Refresh
+              Export &amp; Actions
             </Button>
+            {actionsOpen && (
+              <div className="absolute right-0 z-30 mt-1.5 w-48 rounded-[6px] border border-deep-blue bg-surface p-1 shadow-lg">
+                {report && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActionsOpen(false);
+                        void handleDownloadPdf();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-[4px] px-3 py-2 text-left text-xs font-medium text-text-primary hover:bg-surface-elevated cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5 text-cobalt" aria-hidden="true" />
+                      Download PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActionsOpen(false);
+                        handleDownloadMarkdown();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-[4px] px-3 py-2 text-left text-xs font-medium text-text-primary hover:bg-surface-elevated cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5 text-text-secondary" aria-hidden="true" />
+                      Export Summary (.md)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActionsOpen(false);
+                        window.print();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-[4px] px-3 py-2 text-left text-xs font-medium text-text-primary hover:bg-surface-elevated cursor-pointer"
+                    >
+                      <Printer className="h-3.5 w-3.5 text-text-secondary" aria-hidden="true" />
+                      Print Report
+                    </button>
+                    <div className="my-1 border-t border-deep-blue" />
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActionsOpen(false);
+                    void handleRefresh();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-[4px] px-3 py-2 text-left text-xs font-medium text-text-primary hover:bg-surface-elevated cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5 text-text-secondary" aria-hidden="true" />
+                  Refresh History
+                </button>
+              </div>
+            )}
           </div>
         }
       />
@@ -298,99 +356,435 @@ export function ReportsHistoryPage() {
       {isLoadingReport ? (
         <Skeleton className="h-56" />
       ) : report ? (
-        <Card className="border-t-4 border-t-[#B65338]">
-          <CardHeader>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <CardTitle className="text-xl">
-                  {report.business_name} — Executive Summary
-                </CardTitle>
-                <CardDescription className="mt-0.5">
-                  {report.location} · {report.campaign_duration_days}-day campaign plan
-                </CardDescription>
-              </div>
-              <Badge variant="violet" size="md">
-                {report.data_label}
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-5">
-            {/* Report Key Metrics Strip */}
-            <div className="grid gap-3 rounded-[5px] border border-deep-blue bg-canvas/55 p-4 sm:grid-cols-3">
-              <div>
-                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-text-muted">
-                  Proposed Budget
-                </span>
-                <p className="mt-1 font-mono text-lg font-semibold text-text-primary">
-                  {formatInrCurrency(report.total_budget)}
-                </p>
-              </div>
-              <div>
-                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-text-muted">
-                  Brand Guard
-                </span>
-                <div className="mt-1.5">
-                  <Badge
-                    variant={
-                      report.brand_guard_status === 'PASS'
-                        ? 'emerald'
-                        : report.brand_guard_status === 'REJECT'
-                          ? 'danger'
-                          : 'warning'
-                    }
-                  >
-                    {formatBrandGuardStatus(report.brand_guard_status)}
-                  </Badge>
-                </div>
-              </div>
-              <div>
-                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-text-muted">
-                  Approval Status
-                </span>
-                <div className="mt-1.5">
-                  <Badge
-                    variant={
-                      report.approval_status === 'APPROVED'
-                        ? 'emerald'
-                        : report.approval_status === 'REJECTED'
-                          ? 'danger'
-                          : 'warning'
-                    }
-                  >
-                    {formatApprovalStatus(report.approval_status)}
-                  </Badge>
-                </div>
-              </div>
-            </div>
+        (() => {
+          const forecastConversionsKpi = report.kpis.find((k) => k.kpi_name === 'Registrations');
+          const forecastCplKpi = report.kpis.find(
+            (k) => k.kpi_name === 'Cost per Registration (CPL)',
+          );
+          const personas = activeRun?.customer_output?.personas ?? [];
+          const strategy = activeRun?.strategy_output;
+          const channels = strategy?.channel_split ?? [];
+          const calendarPhases = strategy?.calendar_phases ?? [];
+          const variants = activeRun?.content_output?.variants ?? [];
+          const actualRows = (activeRun?.actual_rows ?? []).filter((r) => r.data_status === 'REAL');
+          const realConversions = actualRows.reduce(
+            (sum, r) => sum + Number(r.registrations ?? 0),
+            0,
+          );
+          const realSpend = actualRows.reduce((sum, r) => sum + Number(r.spend ?? 0), 0);
+          const realCpl = realConversions > 0 ? realSpend / realConversions : null;
+          const activeSummary = runs.find((r) => r.run_id === activeRun?.run_id);
+          const reportDate = activeSummary?.created_at
+            ? activeSummary.created_at.slice(0, 10)
+            : new Date().toISOString().slice(0, 10);
+          const priorityAudience = activeRun?.customer_output?.priority_segment;
 
-            <p className="text-sm leading-relaxed text-text-primary">{report.executive_summary}</p>
-
-            {report.recommendations.length > 0 && (
-              <div className="flex flex-col gap-2.5">
-                <h4 className="text-xs font-semibold uppercase tracking-[0.07em] text-text-secondary">
-                  Key Recommendations
-                </h4>
-                <ol className="grid gap-2 sm:grid-cols-2">
-                  {report.recommendations.map((rec, idx) => (
-                    <li
-                      key={rec}
-                      className="flex items-start gap-2.5 rounded-[4px] border border-deep-blue bg-canvas/45 px-3.5 py-2.5 text-sm text-text-primary"
-                    >
-                      <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] bg-surface-elevated font-mono text-[11px] font-semibold text-cobalt">
-                        {idx + 1}
+          return (
+            <Card className="border-t-4 border-t-cobalt">
+              <CardHeader className="border-b border-deep-blue/70 pb-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cobalt">
+                        MARKETMIND AI
                       </span>
-                      <span>{rec}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
+                      <Badge
+                        variant={
+                          report.approval_status === 'APPROVED'
+                            ? 'emerald'
+                            : report.approval_status === 'REJECTED'
+                              ? 'danger'
+                              : 'warning'
+                        }
+                      >
+                        {formatApprovalStatus(report.approval_status)}
+                      </Badge>
+                      <Badge variant="warning">Forecast – Not Actual Results</Badge>
+                    </div>
+                    <CardTitle className="mt-2 text-2xl">Campaign Executive Report</CardTitle>
+                    <CardDescription className="mt-1 text-sm">
+                      {report.business_name} · {report.location} · {report.campaign_duration_days}
+                      -Day Campaign Plan
+                    </CardDescription>
+                  </div>
+                  <div className="text-left sm:text-right text-xs text-text-muted space-y-0.5 font-mono">
+                    {activeRun && <p>Run ID: {activeRun.run_id}</p>}
+                    <p>Report Date: {reportDate}</p>
+                  </div>
+                </div>
+              </CardHeader>
 
-            <p className="rounded-[4px] border border-deep-blue bg-surface-elevated/60 px-3.5 py-2.5 text-xs text-text-secondary">
-              {report.disclaimer}
-            </p>
-          </CardContent>
-        </Card>
+              <CardContent className="flex flex-col gap-6 pt-6">
+                {/* Campaign Overview (4 KPI cards) + Governance Status */}
+                <section className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-text-secondary">
+                      Campaign Overview
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="text-text-muted">Governance:</span>
+                      <Badge
+                        variant={
+                          report.brand_guard_status === 'PASS'
+                            ? 'emerald'
+                            : report.brand_guard_status === 'REJECT'
+                              ? 'danger'
+                              : 'warning'
+                        }
+                      >
+                        Brand Guard: {formatBrandGuardStatus(report.brand_guard_status)}
+                      </Badge>
+                      <Badge
+                        variant={
+                          report.approval_status === 'APPROVED'
+                            ? 'emerald'
+                            : report.approval_status === 'REJECTED'
+                              ? 'danger'
+                              : 'warning'
+                        }
+                      >
+                        Human Approval: {formatApprovalStatus(report.approval_status)}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-[6px] border border-deep-blue bg-canvas/55 p-4">
+                      <span className="text-xs text-text-secondary">Proposed Budget</span>
+                      <p className="mt-1.5 font-mono text-2xl font-semibold text-text-primary">
+                        {formatInrCurrency(report.total_budget)}
+                      </p>
+                    </div>
+                    <div className="rounded-[6px] border border-deep-blue bg-canvas/55 p-4">
+                      <span className="text-xs text-text-secondary">Campaign Duration</span>
+                      <p className="mt-1.5 font-mono text-2xl font-semibold text-text-primary">
+                        {report.campaign_duration_days} Days
+                      </p>
+                    </div>
+                    <div className="rounded-[6px] border border-deep-blue bg-canvas/55 p-4">
+                      <span className="text-xs text-text-secondary">Forecast Conversions</span>
+                      <p className="mt-1.5 font-mono text-2xl font-semibold text-cobalt">
+                        {forecastConversionsKpi ? forecastConversionsKpi.value_display : 'Pending'}
+                      </p>
+                    </div>
+                    <div className="rounded-[6px] border border-deep-blue bg-canvas/55 p-4">
+                      <span className="text-xs text-text-secondary">Forecast CPL</span>
+                      <p className="mt-1.5 font-mono text-2xl font-semibold text-text-primary">
+                        {forecastCplKpi ? forecastCplKpi.value_display : 'Pending'}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                {/* 1. Executive Summary */}
+                <section className="rounded-[6px] border border-deep-blue bg-surface-elevated/45 p-4 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-[0.07em] text-text-secondary">
+                      1. Executive Summary
+                    </h4>
+                    <Badge variant="warning">FORECAST – NOT ACTUAL RESULTS</Badge>
+                  </div>
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-text-primary">
+                    {report.executive_summary}
+                  </p>
+                </section>
+
+                {/* 2. Business & Campaign Overview */}
+                <section className="space-y-2.5">
+                  <h4 className="text-xs font-semibold uppercase tracking-[0.07em] text-text-secondary">
+                    2. Business &amp; Campaign Overview
+                  </h4>
+                  <div className="grid gap-3 rounded-[6px] border border-deep-blue bg-canvas/45 p-4 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                      <span className="text-text-muted">Business Name</span>
+                      <p className="mt-0.5 font-medium text-text-primary">{report.business_name}</p>
+                    </div>
+                    <div>
+                      <span className="text-text-muted">Location</span>
+                      <p className="mt-0.5 font-medium text-text-primary">{report.location}</p>
+                    </div>
+                    <div>
+                      <span className="text-text-muted">Campaign Duration</span>
+                      <p className="mt-0.5 font-mono font-medium text-text-primary">
+                        {report.campaign_duration_days} days
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-text-muted">Campaign Goal</span>
+                      <p className="mt-0.5 font-medium text-text-primary">{report.campaign_goal}</p>
+                    </div>
+                    <div>
+                      <span className="text-text-muted">Proposed Budget</span>
+                      <p className="mt-0.5 font-mono font-medium text-text-primary">
+                        {formatInrCurrency(report.total_budget)}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-text-muted">Target Conversions</span>
+                      <p className="mt-0.5 font-mono font-medium text-text-primary">
+                        {activeRun?.target_registrations
+                          ? `${activeRun.target_registrations.toLocaleString('en-IN')} in ${report.campaign_duration_days} days`
+                          : `${report.campaign_duration_days} days`}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                {/* 3. Target Audience Analysis */}
+                <section className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-[0.07em] text-text-secondary">
+                      3. Target Audience Analysis
+                    </h4>
+                    <Badge variant="neutral">HYPOTHESIS (AI-ASSISTED)</Badge>
+                  </div>
+                  {priorityAudience && (
+                    <p className="text-xs text-text-secondary">
+                      Primary Segment:{' '}
+                      <strong className="text-text-primary">{priorityAudience}</strong>
+                    </p>
+                  )}
+                  {personas.length > 0 ? (
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {personas.map((p) => (
+                        <div
+                          key={p.persona}
+                          className="rounded-[6px] border border-deep-blue bg-canvas/45 p-3.5 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-text-primary">{p.persona}</span>
+                            {p.age_range && <span className="text-text-muted">{p.age_range}</span>}
+                          </div>
+                          <p className="text-text-secondary">{p.profile_and_need}</p>
+                          <p className="text-text-muted">
+                            Key Driver / Objection: {p.barrier_or_motivation}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-text-muted">
+                      Audience persona details will appear once Customer Intelligence completes.
+                    </p>
+                  )}
+                </section>
+
+                {/* 4. Marketing Strategy & 5. Channel-wise Budget Allocation */}
+                <section className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-[0.07em] text-text-secondary">
+                      4 &amp; 5. Marketing Strategy &amp; Channel-wise Budget Allocation
+                    </h4>
+                    <Badge variant="warning">PROPOSED PLAN</Badge>
+                  </div>
+                  {strategy?.positioning_statement && (
+                    <p className="rounded-[5px] border border-deep-blue bg-surface-elevated/45 px-3.5 py-2.5 text-xs text-text-primary">
+                      <strong>Positioning:</strong> {strategy.positioning_statement}
+                    </p>
+                  )}
+                  {channels.length > 0 && (
+                    <div className="overflow-x-auto rounded-[5px] border border-deep-blue">
+                      <table className="w-full border-collapse text-left text-xs">
+                        <thead className="border-b border-deep-blue bg-surface-elevated/70">
+                          <tr>
+                            <th className="px-3.5 py-2 font-semibold text-text-secondary">
+                              Channel
+                            </th>
+                            <th className="px-3.5 py-2 text-right font-semibold text-text-secondary">
+                              Share
+                            </th>
+                            <th className="px-3.5 py-2 text-right font-semibold text-text-secondary">
+                              Allocated Budget
+                            </th>
+                            <th className="px-3.5 py-2 font-semibold text-text-secondary">
+                              Channel Role
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-deep-blue/70">
+                          {channels.map((ch) => {
+                            const allocated =
+                              ch.budget_inr ?? (report.total_budget * ch.share_pct) / 100;
+                            return (
+                              <tr key={ch.channel}>
+                                <td className="px-3.5 py-2 font-medium text-text-primary">
+                                  {ch.channel}
+                                </td>
+                                <td className="px-3.5 py-2 text-right font-mono text-text-primary">
+                                  {ch.share_pct.toFixed(0)}%
+                                </td>
+                                <td className="px-3.5 py-2 text-right font-mono text-text-primary">
+                                  {formatInrCurrency(allocated)}
+                                </td>
+                                <td className="px-3.5 py-2 text-text-secondary">{ch.role}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {calendarPhases.length > 0 && (
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                      {calendarPhases.map((phase) => (
+                        <div
+                          key={phase.days}
+                          className="rounded-[5px] border border-deep-blue bg-canvas/45 p-3 text-xs"
+                        >
+                          <span className="font-mono text-[11px] font-semibold text-cobalt">
+                            {phase.days}
+                          </span>
+                          <p className="mt-0.5 font-medium text-text-primary">{phase.focus}</p>
+                          <p className="mt-0.5 text-text-secondary">{phase.content}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                {/* 6. Creative Content & A/B Testing Summary */}
+                {variants.length > 0 && (
+                  <section className="space-y-2.5">
+                    <h4 className="text-xs font-semibold uppercase tracking-[0.07em] text-text-secondary">
+                      6. Creative Content &amp; A/B Testing Plan
+                    </h4>
+                    <div className="grid gap-2.5 md:grid-cols-2">
+                      {variants.slice(0, 4).map((v) => (
+                        <div
+                          key={v.ad_id}
+                          className="rounded-[5px] border border-deep-blue bg-canvas/45 p-3 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-semibold text-cobalt">
+                              {v.ad_variant} · {v.channel}
+                            </span>
+                            <Badge variant="neutral">Var: {v.changed_variable}</Badge>
+                          </div>
+                          <p className="font-medium text-text-primary">
+                            &ldquo;{v.headline}&rdquo;
+                          </p>
+                          <p className="text-text-secondary">CTA: {v.cta}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* 7. Brand Guard & Approval Status + 8. Forecast Performance KPIs */}
+                <section className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-[0.07em] text-text-secondary">
+                      7 &amp; 8. Governance &amp; Forecast Performance KPIs
+                    </h4>
+                    <Badge variant="warning">SIMULATED FORECAST</Badge>
+                  </div>
+                  {report.kpis.length > 0 ? (
+                    <div className="overflow-x-auto rounded-[5px] border border-deep-blue">
+                      <table className="w-full border-collapse text-left text-xs">
+                        <thead className="border-b border-deep-blue bg-surface-elevated/70">
+                          <tr>
+                            <th className="px-3.5 py-2 font-semibold text-text-secondary">
+                              Metric
+                            </th>
+                            <th className="px-3.5 py-2 font-semibold text-text-secondary">
+                              Forecast Value
+                            </th>
+                            <th className="px-3.5 py-2 font-semibold text-text-secondary">
+                              Target
+                            </th>
+                            <th className="px-3.5 py-2 font-semibold text-text-secondary">
+                              Data Type
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-deep-blue/70">
+                          {report.kpis.map((kpi) => (
+                            <tr key={kpi.kpi_name}>
+                              <td className="px-3.5 py-2 font-medium text-text-primary">
+                                {kpi.kpi_name}
+                              </td>
+                              <td className="px-3.5 py-2 font-mono text-text-primary">
+                                {kpi.value_display}
+                              </td>
+                              <td className="px-3.5 py-2 text-text-secondary">
+                                {kpi.target_display}
+                              </td>
+                              <td className="px-3.5 py-2">
+                                <Badge variant={kpi.data_status === 'REAL' ? 'emerald' : 'warning'}>
+                                  {kpi.data_status}
+                                </Badge>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-text-muted">
+                      Forecast KPIs will populate once Human Approval is granted and the 30-day
+                      simulation runs.
+                    </p>
+                  )}
+
+                  {actualRows.length > 0 && (
+                    <div className="rounded-[5px] border border-emerald/40 bg-[var(--mm-emerald-soft)] p-3.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong className="text-emerald">
+                          Forecast vs Verified Actuals ({actualRows.length} live row(s) recorded)
+                        </strong>
+                        <Badge variant="emerald">VERIFIED ACTUAL</Badge>
+                      </div>
+                      <p className="mt-1 text-text-primary">
+                        Verified Conversions:{' '}
+                        <strong>{realConversions.toLocaleString('en-IN')}</strong> (Forecast:{' '}
+                        {forecastConversionsKpi?.value_display ?? '—'}) · Verified Spend:{' '}
+                        <strong>{formatInrCurrency(realSpend)}</strong> · Verified CPL:{' '}
+                        <strong>{realCpl !== null ? formatInrCurrency(realCpl) : '—'}</strong>{' '}
+                        (Forecast: {forecastCplKpi?.value_display ?? '—'})
+                      </p>
+                    </div>
+                  )}
+                </section>
+
+                {/* 9. AI Optimization Recommendations */}
+                {report.recommendations.length > 0 && (
+                  <section className="flex flex-col gap-2.5">
+                    <h4 className="text-xs font-semibold uppercase tracking-[0.07em] text-text-secondary">
+                      9. AI Optimization Recommendations
+                    </h4>
+                    <ol className="grid gap-2 sm:grid-cols-2">
+                      {report.recommendations.map((rec, idx) => (
+                        <li
+                          key={rec}
+                          className="flex items-start gap-2.5 rounded-[4px] border border-deep-blue bg-canvas/45 px-3.5 py-2.5 text-sm text-text-primary"
+                        >
+                          <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] bg-surface-elevated font-mono text-[11px] font-semibold text-cobalt">
+                            {idx + 1}
+                          </span>
+                          <span>{rec}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                )}
+
+                {/* 10. Risks, Limitations & Next Steps + Disclaimer */}
+                <section className="rounded-[5px] border border-deep-blue bg-surface-elevated/60 p-4 text-xs space-y-1.5">
+                  <h4 className="font-semibold uppercase tracking-[0.07em] text-text-secondary">
+                    10. Risks, Limitations &amp; Next Steps
+                  </h4>
+                  <p className="text-text-primary">
+                    <strong>Next Step:</strong> Begin with a controlled campaign test, collect
+                    actual advertising metrics, and compare actual performance against the forecast
+                    before scaling.
+                  </p>
+                  <p className="text-text-secondary">
+                    <strong>Disclaimer:</strong> {report.disclaimer}
+                  </p>
+                </section>
+              </CardContent>
+            </Card>
+          );
+        })()
       ) : (
         <Card>
           <CardHeader>

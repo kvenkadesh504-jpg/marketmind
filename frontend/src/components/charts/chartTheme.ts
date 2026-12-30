@@ -1,9 +1,9 @@
 export const CHART_THEME = {
   colors: {
-    primary: '#B65338', // Burnt Terracotta
-    secondary: '#D98B68', // Soft Apricot
-    tertiary: 'var(--mm-text-primary)', // Adapts cleanly in light & dark themes
-    accent: '#77716A', // Stone Grey
+    primary: 'var(--mm-cobalt)',
+    secondary: 'var(--mm-teal)',
+    tertiary: 'var(--mm-text-primary)',
+    accent: 'var(--mm-violet)',
     neutral: 'var(--mm-text-secondary)',
     grid: 'var(--mm-chart-grid)',
     axisText: 'var(--mm-chart-axis)',

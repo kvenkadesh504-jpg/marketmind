@@ -1,53 +1,53 @@
 :root,
 [data-theme='light'] {
-  /* TERRACOTTA + INK — Editorial Marketing Intelligence (Light Default) */
-  --mm-bg: #f5f0e7; /* Warm Ivory workspace */
-  --mm-navy: #fcf9f4;
-  --mm-surface: #fcf9f4; /* Crisp warm paper surface */
-  --mm-surface-elevated: #ece5d8;
-  --mm-deep-blue: #dad1c2;
+  /* TERRACOTTA + INK — Crisp Alabaster & Pure White Cards */
+  --mm-bg: #f8f7f4;
+  --mm-navy: #ffffff;
+  --mm-surface: #ffffff;
+  --mm-surface-elevated: #f1efea;
+  --mm-deep-blue: #e5e2dc;
 
-  /* Dark Ink Black Sidebar Tokens */
-  --mm-sidebar-bg: #202124; /* Ink Black */
-  --mm-sidebar-surface: rgba(245, 240, 231, 0.06);
-  --mm-sidebar-hover: rgba(217, 139, 104, 0.12);
-  --mm-sidebar-active: rgba(182, 83, 56, 0.28); /* Burnt Terracotta wash */
-  --mm-sidebar-border: rgba(245, 240, 231, 0.12);
-  --mm-sidebar-text: #f5f0e7; /* Warm Ivory */
-  --mm-sidebar-secondary: #d8d1c7;
-  --mm-sidebar-muted: #9e978e;
+  /* Dark Zinc Sidebar Tokens */
+  --mm-sidebar-bg: #18181b;
+  --mm-sidebar-surface: rgba(255, 255, 255, 0.06);
+  --mm-sidebar-hover: rgba(217, 139, 104, 0.14);
+  --mm-sidebar-active: rgba(182, 83, 56, 0.3);
+  --mm-sidebar-border: rgba(255, 255, 255, 0.1);
+  --mm-sidebar-text: #fafafa;
+  --mm-sidebar-secondary: #d4d4d8;
+  --mm-sidebar-muted: #a1a1aa;
 
-  /* Core Terracotta + Ink Palette */
+  /* Core Terracotta + Ink Palette with Distinct Semantic Accents */
   --mm-aubergine: #202124; /* Ink Black */
-  --mm-cobalt: #b65338; /* Burnt Terracotta */
+  --mm-cobalt: #b65338; /* Burnt Terracotta (Primary) */
   --mm-cobalt-hover: #9b432b;
-  --mm-lilac: #d98b68; /* Soft Apricot */
-  --mm-lime: #b65338; /* Highlight accent mapped to Terracotta */
+  --mm-lilac: #2e5a88; /* Slate Sapphire (Secondary contrast) */
+  --mm-lime: #2f6b4f; /* Deep Forest Sage */
   --mm-lime-ink: #fcf9f4;
-  --mm-mist: #d98b68; /* Soft Apricot */
-  --mm-sage: #3e6248;
+  --mm-mist: #5b84b1;
+  --mm-sage: #2f6b4f;
   --mm-terracotta: #b65338;
 
-  /* Semantic Aliases mapped across all 10 routes */
-  --mm-teal: #b65338;
-  --mm-teal-hover: #9b432b;
-  --mm-teal-soft: rgba(182, 83, 56, 0.11);
-  --mm-emerald: #3e6248;
-  --mm-sage-soft: rgba(62, 98, 72, 0.12);
-  --mm-violet: #b65338;
-  --mm-violet-hover: #9b432b;
-  --mm-violet-soft: rgba(217, 139, 104, 0.18);
-  --mm-amber: #a16228;
-  --mm-amber-soft: rgba(217, 139, 104, 0.18);
-  --mm-rose: #9b2c2c;
-  --mm-rose-soft: rgba(155, 44, 44, 0.1);
+  /* Distinct Semantic Aliases across all routes & charts */
+  --mm-teal: #1e6f78; /* Deep Teal */
+  --mm-teal-hover: #16575e;
+  --mm-teal-soft: rgba(30, 111, 120, 0.12);
+  --mm-emerald: #2f6b4f; /* Forest Emerald */
+  --mm-sage-soft: rgba(47, 107, 79, 0.12);
+  --mm-violet: #6d4c7d; /* Muted Plum */
+  --mm-violet-hover: #573b65;
+  --mm-violet-soft: rgba(109, 76, 125, 0.13);
+  --mm-amber: #b45309; /* Rich Ochre */
+  --mm-amber-soft: rgba(180, 83, 9, 0.12);
+  --mm-rose: #b91c1c; /* Crimson */
+  --mm-rose-soft: rgba(185, 28, 28, 0.1);
 
   /* Accessible Contrast Text Colors */
-  --mm-teal-text: #8c3c26;
-  --mm-sage-text: #2a4732;
-  --mm-violet-text: #803a24;
-  --mm-amber-text: #744418;
-  --mm-rose-text: #7a1e1e;
+  --mm-teal-text: #15535a;
+  --mm-sage-text: #1f4d37;
+  --mm-violet-text: #543763;
+  --mm-amber-text: #853d06;
+  --mm-rose-text: #881313;
 
   /* Editorial Ink Hierarchy */
   --mm-text-primary: #202124; /* Ink Black */
@@ -55,8 +55,8 @@
   --mm-text-muted: #77716a; /* Stone Grey */
 
   /* Hairline Borders & Focus */
-  --mm-border-subtle: #dad1c2;
-  --mm-border-strong: #c2b6a4;
+  --mm-border-subtle: #e5e2dc;
+  --mm-border-strong: #cfc9be;
   --mm-focus-ring: #b65338;
 
   /* Primary Button Ink */
@@ -85,54 +85,54 @@
 }
 
 [data-theme='dark'] {
-  /* TERRACOTTA + INK — Dark Ink Edition */
-  --mm-bg: #17181b;
-  --mm-navy: #202124;
-  --mm-surface: #202124; /* Ink Black */
-  --mm-surface-elevated: #2a2c30;
-  --mm-deep-blue: #36393f;
+  /* DARK INK — Deep Obsidian Canvas & Lifted Slate Cards */
+  --mm-bg: #090b10;
+  --mm-navy: #12161f;
+  --mm-surface: #12161f;
+  --mm-surface-elevated: #1a202c;
+  --mm-deep-blue: #232a3b;
 
   /* Dark Sidebar Tokens */
-  --mm-sidebar-bg: #121316;
-  --mm-sidebar-surface: rgba(245, 240, 231, 0.05);
-  --mm-sidebar-hover: rgba(217, 139, 104, 0.12);
-  --mm-sidebar-active: rgba(182, 83, 56, 0.34);
-  --mm-sidebar-border: rgba(245, 240, 231, 0.1);
-  --mm-sidebar-text: #f5f0e7;
-  --mm-sidebar-secondary: #cfc7bc;
-  --mm-sidebar-muted: #938c82;
+  --mm-sidebar-bg: #06080c;
+  --mm-sidebar-surface: rgba(255, 255, 255, 0.05);
+  --mm-sidebar-hover: rgba(224, 122, 95, 0.14);
+  --mm-sidebar-active: rgba(224, 122, 95, 0.26);
+  --mm-sidebar-border: rgba(255, 255, 255, 0.08);
+  --mm-sidebar-text: #f8fafc;
+  --mm-sidebar-secondary: #cbd5e1;
+  --mm-sidebar-muted: #94a3b8;
 
-  /* Core Terracotta + Ink Palette */
+  /* Core Dark Ink Palette with Distinct Semantic Accents */
   --mm-aubergine: #f5f0e7;
-  --mm-cobalt: #c9684d; /* Burnt Terracotta lifted for dark ink */
-  --mm-cobalt-hover: #d97c62;
-  --mm-lilac: #d98b68; /* Soft Apricot */
-  --mm-lime: #c9684d;
-  --mm-lime-ink: #fcf9f4;
-  --mm-mist: #d98b68;
-  --mm-sage: #7ea383;
-  --mm-terracotta: #d98b68;
+  --mm-cobalt: #e07a5f; /* Warm Coral Terracotta */
+  --mm-cobalt-hover: #eb937c;
+  --mm-lilac: #60a5fa; /* Sky Sapphire */
+  --mm-lime: #34d399;
+  --mm-lime-ink: #0f172a;
+  --mm-mist: #93c5fd;
+  --mm-sage: #34d399;
+  --mm-terracotta: #e07a5f;
 
   /* Semantic Aliases */
-  --mm-teal: #d98b68;
-  --mm-teal-hover: #e5a385;
-  --mm-teal-soft: rgba(217, 139, 104, 0.16);
-  --mm-emerald: #8fb894;
-  --mm-sage-soft: rgba(126, 163, 131, 0.16);
-  --mm-violet: #d98b68;
-  --mm-violet-hover: #e5a385;
-  --mm-violet-soft: rgba(217, 139, 104, 0.16);
-  --mm-amber: #e2a76f;
-  --mm-amber-soft: rgba(226, 167, 111, 0.16);
-  --mm-rose: #e38686;
-  --mm-rose-soft: rgba(227, 134, 134, 0.16);
+  --mm-teal: #2dd4bf;
+  --mm-teal-hover: #5eead4;
+  --mm-teal-soft: rgba(45, 212, 191, 0.16);
+  --mm-emerald: #34d399;
+  --mm-sage-soft: rgba(52, 211, 153, 0.16);
+  --mm-violet: #a78bfa;
+  --mm-violet-hover: #c4b5fd;
+  --mm-violet-soft: rgba(167, 139, 250, 0.18);
+  --mm-amber: #fbbf24;
+  --mm-amber-soft: rgba(251, 191, 36, 0.16);
+  --mm-rose: #f87171;
+  --mm-rose-soft: rgba(248, 113, 113, 0.16);
 
   /* Accessible Contrast Text Colors */
-  --mm-teal-text: #e6b097;
-  --mm-sage-text: #b2d1b6;
-  --mm-violet-text: #ebb59d;
-  --mm-amber-text: #f0c397;
-  --mm-rose-text: #f2aeae;
+  --mm-teal-text: #5eead4;
+  --mm-sage-text: #6ee7b7;
+  --mm-violet-text: #ddd6fe;
+  --mm-amber-text: #fde68a;
+  --mm-rose-text: #fecaca;
 
   /* Editorial Ink Hierarchy */
   --mm-text-primary: #f5f0e7;
@@ -140,18 +140,216 @@
   --mm-text-muted: #938c82;
 
   /* Hairline Borders & Focus */
-  --mm-border-subtle: #36393f;
-  --mm-border-strong: #4b4f57;
-  --mm-focus-ring: #d98b68;
+  --mm-border-subtle: #232a3b;
+  --mm-border-strong: #334155;
+  --mm-focus-ring: #e07a5f;
 
   /* Primary Button Ink */
-  --mm-primary-fg: #fcf9f4;
+  --mm-primary-fg: #ffffff;
 
   /* Chart Surfaces & Series */
-  --mm-chart-grid: #2f3238;
-  --mm-chart-axis: #c5bdb2;
-  --mm-tooltip-bg: #121316;
-  --mm-tooltip-fg: #f5f0e7;
+  --mm-chart-grid: #1e2433;
+  --mm-chart-axis: #cbd5e1;
+  --mm-tooltip-bg: #06080c;
+  --mm-tooltip-fg: #f8fafc;
+
+  color-scheme: dark;
+}
+
+[data-theme='cobalt'] {
+  /* COBALT SLATE — Crisp Slate-100 Canvas & Pure White Cards */
+  --mm-bg: #f1f5f9;
+  --mm-navy: #ffffff;
+  --mm-surface: #ffffff;
+  --mm-surface-elevated: #e2e8f0;
+  --mm-deep-blue: #cbd5e1;
+
+  --mm-sidebar-bg: #0f172a;
+  --mm-sidebar-surface: rgba(248, 250, 252, 0.06);
+  --mm-sidebar-hover: rgba(59, 130, 246, 0.14);
+  --mm-sidebar-active: rgba(37, 99, 235, 0.3);
+  --mm-sidebar-border: rgba(248, 250, 252, 0.12);
+  --mm-sidebar-text: #f8fafc;
+  --mm-sidebar-secondary: #cbd5e1;
+  --mm-sidebar-muted: #94a3b8;
+
+  --mm-aubergine: #0f172a;
+  --mm-cobalt: #2563eb;
+  --mm-cobalt-hover: #1d4ed8;
+  --mm-lilac: #60a5fa;
+  --mm-lime: #2563eb;
+  --mm-lime-ink: #ffffff;
+  --mm-mist: #93c5fd;
+  --mm-sage: #059669;
+  --mm-terracotta: #2563eb;
+
+  --mm-teal: #0284c7;
+  --mm-teal-hover: #0369a1;
+  --mm-teal-soft: rgba(2, 132, 199, 0.12);
+  --mm-emerald: #059669;
+  --mm-sage-soft: rgba(5, 150, 105, 0.12);
+  --mm-violet: #2563eb;
+  --mm-violet-hover: #1d4ed8;
+  --mm-violet-soft: rgba(37, 99, 235, 0.12);
+  --mm-amber: #d97706;
+  --mm-amber-soft: rgba(217, 119, 6, 0.14);
+  --mm-rose: #dc2626;
+  --mm-rose-soft: rgba(220, 38, 38, 0.1);
+
+  --mm-teal-text: #0369a1;
+  --mm-sage-text: #065f46;
+  --mm-violet-text: #1d4ed8;
+  --mm-amber-text: #92400e;
+  --mm-rose-text: #991b1b;
+
+  --mm-text-primary: #0f172a;
+  --mm-text-secondary: #475569;
+  --mm-text-muted: #64748b;
+
+  --mm-border-subtle: #d6e0ec;
+  --mm-border-strong: #b8c7da;
+  --mm-focus-ring: #2563eb;
+  --mm-primary-fg: #ffffff;
+
+  --mm-chart-grid: #e2e8f0;
+  --mm-chart-axis: #475569;
+  --mm-tooltip-bg: #0f172a;
+  --mm-tooltip-fg: #f8fafc;
+
+  color-scheme: light;
+}
+
+[data-theme='emerald-noir'] {
+  /* MIDNIGHT EMERALD — Deep Midnight Canvas & Slate-900 Cards */
+  --mm-bg: #060b14;
+  --mm-navy: #0f172a;
+  --mm-surface: #0f172a;
+  --mm-surface-elevated: #1e293b;
+  --mm-deep-blue: #1e293b;
+
+  --mm-sidebar-bg: #04070d;
+  --mm-sidebar-surface: rgba(226, 232, 240, 0.05);
+  --mm-sidebar-hover: rgba(20, 184, 166, 0.14);
+  --mm-sidebar-active: rgba(20, 184, 166, 0.28);
+  --mm-sidebar-border: rgba(226, 232, 240, 0.1);
+  --mm-sidebar-text: #f1f5f9;
+  --mm-sidebar-secondary: #cbd5e1;
+  --mm-sidebar-muted: #8494ad;
+
+  --mm-aubergine: #f1f5f9;
+  --mm-cobalt: #14b8a6;
+  --mm-cobalt-hover: #2dd4bf;
+  --mm-lilac: #38bdf8;
+  --mm-lime: #14b8a6;
+  --mm-lime-ink: #071318;
+  --mm-mist: #5eead4;
+  --mm-sage: #34d399;
+  --mm-terracotta: #14b8a6;
+
+  --mm-teal: #14b8a6;
+  --mm-teal-hover: #2dd4bf;
+  --mm-teal-soft: rgba(20, 184, 166, 0.16);
+  --mm-emerald: #34d399;
+  --mm-sage-soft: rgba(52, 211, 153, 0.16);
+  --mm-violet: #6366f1;
+  --mm-violet-hover: #818cf8;
+  --mm-violet-soft: rgba(99, 102, 241, 0.18);
+  --mm-amber: #fbbf24;
+  --mm-amber-soft: rgba(251, 191, 36, 0.16);
+  --mm-rose: #f87171;
+  --mm-rose-soft: rgba(248, 113, 113, 0.16);
+
+  --mm-teal-text: #5eead4;
+  --mm-sage-text: #6ee7b7;
+  --mm-violet-text: #a5b4fc;
+  --mm-amber-text: #fde68a;
+  --mm-rose-text: #fecaca;
+
+  --mm-text-primary: #f1f5f9;
+  --mm-text-secondary: #cbd5e1;
+  --mm-text-muted: #8494ad;
+
+  --mm-border-subtle: #293757;
+  --mm-border-strong: #3b4d75;
+  --mm-focus-ring: #14b8a6;
+  --mm-primary-fg: #071318;
+
+  --mm-chart-grid: #1e293b;
+  --mm-chart-axis: #cbd5e1;
+  --mm-tooltip-bg: #070b14;
+  --mm-tooltip-fg: #f1f5f9;
+
+  color-scheme: dark;
+}
+
+[data-theme='emerald-atelier'] {
+  /* EMERALD ATELIER — Deep Forest, Dark Emerald & Copper Gold */
+  --mm-bg: #101c19; /* Deep Forest main background */
+  --mm-navy: #294137; /* Forest Green cards/panels */
+  --mm-surface: #294137; /* Forest Green cards/panels */
+  --mm-surface-elevated: #172820; /* Deep Green input/elevated background */
+  --mm-deep-blue: #40594c; /* Muted Green borders */
+
+  /* Sidebar Tokens */
+  --mm-sidebar-bg: #1a2c25; /* Dark Emerald */
+  --mm-sidebar-surface: #172820; /* Deep Green */
+  --mm-sidebar-hover: rgba(98, 185, 154, 0.14);
+  --mm-sidebar-active: rgba(214, 166, 106, 0.2); /* Copper Gold highlight */
+  --mm-sidebar-border: #40594c;
+  --mm-sidebar-text: #f1f7f2; /* Soft White */
+  --mm-sidebar-secondary: #a8b9af; /* Sage Grey */
+  --mm-sidebar-muted: #7f968a;
+
+  /* Core Emerald Atelier Accents */
+  --mm-aubergine: #f1f7f2;
+  --mm-cobalt: #62b99a; /* Primary Accent: Emerald */
+  --mm-cobalt-hover: #76c8ab;
+  --mm-lilac: #d6a66a; /* Secondary Accent: Copper Gold */
+  --mm-lime: #62b99a;
+  --mm-lime-ink: #101c19;
+  --mm-mist: #8ccbb3;
+  --mm-sage: #62b99a;
+  --mm-terracotta: #d6a66a;
+
+  /* Semantic Status & Chart Aliases (Green PASS, Amber REVIEW, Red REJECT) */
+  --mm-teal: #58a69d; /* Muted Teal */
+  --mm-teal-hover: #6db8af;
+  --mm-teal-soft: rgba(98, 185, 154, 0.18);
+  --mm-emerald: #4ade80; /* Green PASS */
+  --mm-sage-soft: rgba(74, 222, 128, 0.15);
+  --mm-violet: #d6a66a; /* Copper Gold */
+  --mm-violet-hover: #e2b882;
+  --mm-violet-soft: rgba(214, 166, 106, 0.18);
+  --mm-amber: #fbbf24; /* Amber REVIEW */
+  --mm-amber-soft: rgba(251, 191, 36, 0.16);
+  --mm-rose: #f87171; /* Red REJECT */
+  --mm-rose-soft: rgba(248, 113, 113, 0.16);
+
+  /* Accessible Contrast Text Colors */
+  --mm-teal-text: #9ee0c9;
+  --mm-sage-text: #86efac;
+  --mm-violet-text: #edd0a3;
+  --mm-amber-text: #fde68a;
+  --mm-rose-text: #fecaca;
+
+  /* Typography Hierarchy */
+  --mm-text-primary: #f1f7f2; /* Soft White */
+  --mm-text-secondary: #a8b9af; /* Sage Grey */
+  --mm-text-muted: #849a8e;
+
+  /* Borders & Focus */
+  --mm-border-subtle: #40594c; /* Muted Green */
+  --mm-border-strong: #537262;
+  --mm-focus-ring: #62b99a;
+
+  /* Primary Button Ink */
+  --mm-primary-fg: #101c19;
+
+  /* Chart Surfaces & Series */
+  --mm-chart-grid: #354e42;
+  --mm-chart-axis: #a8b9af;
+  --mm-tooltip-bg: #172820;
+  --mm-tooltip-fg: #f1f7f2;
 
   color-scheme: dark;
 }

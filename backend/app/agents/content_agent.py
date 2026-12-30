@@ -60,13 +60,13 @@ def run_content_agent(state: dict[str, Any]) -> dict[str, Any]:
             ContentVariant(
                 ad_id="01",
                 ad_variant="01-A",
-                angle=f"{offer_label} overview",
+                angle=f"{offer_label} benefit",
                 target_persona=audience_label,
                 channel="Meta (Instagram & Facebook Local)",
-                headline=f"Explore {offer_label}",
+                headline=f"{offer_label} for {audience_label}",
                 body_copy=(
-                    f"Discover how {business_label} helps {audience_label}{location_label} "
-                    f"with {offer_label}."
+                    f"Built for {audience_label}{location_label} — compare options, pricing, and "
+                    f"practical features for {offer_label} from {business_label}."
                 ),
                 cta="Learn More",
                 ab_pair_id="AB-01",
@@ -75,13 +75,13 @@ def run_content_agent(state: dict[str, Any]) -> dict[str, Any]:
             ContentVariant(
                 ad_id="01",
                 ad_variant="01-B",
-                angle=f"{offer_label} overview",
+                angle=f"{offer_label} benefit",
                 target_persona=audience_label,
                 channel="Meta (Instagram & Facebook Local)",
-                headline=f"Explore {offer_label}",
+                headline=f"{offer_label} for {audience_label}",
                 body_copy=(
-                    f"Discover how {business_label} helps {audience_label}{location_label} "
-                    f"with {offer_label}."
+                    f"Built for {audience_label}{location_label} — compare options, pricing, and "
+                    f"practical features for {offer_label} from {business_label}."
                 ),
                 cta="Get Started",
                 ab_pair_id="AB-01",
@@ -90,12 +90,13 @@ def run_content_agent(state: dict[str, Any]) -> dict[str, Any]:
             ContentVariant(
                 ad_id="05",
                 ad_variant="05-A",
-                angle=f"{offer_label} intent",
+                angle=f"{offer_label} local search intent",
                 target_persona=audience_label,
                 channel="Google Search (Local Intent)",
-                headline=f"{offer_label} — {business_label}",
+                headline=f"{offer_label}{location_label} — {business_label}",
                 body_copy=(
-                    f"Clear, practical details on {offer_label} tailored for {audience_label}{location_label}."
+                    f"Searching for {offer_label}{location_label}? Request clear specs, availability, "
+                    f"and transparent pricing directly from {business_label}."
                 ),
                 cta="Enquire Now",
                 ab_pair_id="AB-02",
@@ -104,12 +105,13 @@ def run_content_agent(state: dict[str, Any]) -> dict[str, Any]:
             ContentVariant(
                 ad_id="05",
                 ad_variant="05-B",
-                angle=f"{offer_label} intent",
+                angle=f"{offer_label} local search intent",
                 target_persona=audience_label,
                 channel="Google Search (Local Intent)",
-                headline=f"Plan Your Next Step With {business_label}",
+                headline=f"Compare {offer_label} With {business_label}",
                 body_copy=(
-                    f"Clear, practical details on {offer_label} tailored for {audience_label}{location_label}."
+                    f"Searching for {offer_label}{location_label}? Request clear specs, availability, "
+                    f"and transparent pricing directly from {business_label}."
                 ),
                 cta="Enquire Now",
                 ab_pair_id="AB-02",

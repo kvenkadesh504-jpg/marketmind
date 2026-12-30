@@ -1,22 +1,25 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Plus } from 'lucide-react';
+import { AlertCircle, ArrowRight, FlaskConical, Plus } from 'lucide-react';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
 import {
   Badge,
   Button,
   Card,
+  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
   Skeleton,
 } from '@/components/ui';
-import { formatApprovalStatus, formatInrCurrency, formatWorkflowStatus } from '@/lib';
+import { formatApprovalStatus, formatInrCurrency } from '@/lib';
+import { marketmindApi } from '@/services/api';
+import type { WorkflowRunDetailResponse } from '@/types';
 
-const BudgetAndChannelCharts = lazy(() =>
-  import('./components/BudgetAndChannelCharts').then((m) => ({
-    default: m.BudgetAndChannelCharts,
+const DashboardCharts = lazy(() =>
+  import('./components/DashboardCharts').then((m) => ({
+    default: m.DashboardCharts,
   })),
 );
 
@@ -38,39 +41,68 @@ function approvalBadgeVariant(status: string): 'emerald' | 'warning' | 'danger' 
 }
 
 export function CommandCenterPage() {
-  const { activeRun, runs, isBootstrapping, loadRun } = useWorkflow();
+  const { activeRun, runs, isBootstrapping, apiError, loadRun } = useWorkflow();
+  const [fallbackSimRun, setFallbackSimRun] = useState<WorkflowRunDetailResponse | null>(null);
+
+  const activeHasSim = (activeRun?.execution_output?.simulated_rows?.length ?? 0) > 0;
+  const latestApprovedSummary = runs.find(
+    (r) => r.approval_status === 'APPROVED' && r.workflow_status === 'COMPLETED',
+  );
+
+  useEffect(() => {
+    if (
+      activeHasSim ||
+      !latestApprovedSummary ||
+      activeRun?.run_id === latestApprovedSummary.run_id
+    ) {
+      return;
+    }
+    const controller = new AbortController();
+    void marketmindApi
+      .getWorkflowRun(latestApprovedSummary.run_id, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setFallbackSimRun(res);
+        }
+      })
+      .catch(() => {
+        // Ignore optional fallback fetch failure
+      });
+    return () => controller.abort();
+  }, [activeHasSim, activeRun?.run_id, latestApprovedSummary]);
+
+  const metricsRun = activeHasSim ? activeRun : (fallbackSimRun ?? activeRun);
 
   const totalCampaigns = runs.length;
-  const pendingApprovalCount = runs.filter(
-    (r) => r.approval_status === 'PENDING' || r.workflow_status === 'AWAITING_HUMAN_APPROVAL',
-  ).length;
+  const pendingApprovalRuns = runs.filter(
+    (r) =>
+      r.workflow_status === 'AWAITING_HUMAN_APPROVAL' &&
+      (r.approval_status === 'PENDING' || r.approval_status === 'REVISION_REQUESTED'),
+  );
+  const pendingApprovalCount = pendingApprovalRuns.length;
 
-  const kpis = activeRun?.analytics_output?.kpis ?? [];
+  const simRows = metricsRun?.execution_output?.simulated_rows ?? [];
+  const simulatedSpend = simRows.reduce((sum, row) => sum + (row.spend ?? 0), 0);
+
+  const kpis = metricsRun?.analytics_output?.kpis ?? [];
   const conversionsKpi = kpis.find((k) => k.kpi_name === 'Registrations');
   const cplKpi = kpis.find((k) => k.kpi_name.includes('CPL') || k.kpi_name.includes('Cost'));
-  const hasChartData = Boolean(
-    activeRun &&
-    ((activeRun.strategy_output?.channel_split?.length ?? 0) > 0 ||
-      (activeRun.execution_output?.simulated_rows?.length ?? 0) > 0),
-  );
-  const totalSimulatedLeads = (activeRun?.execution_output?.simulated_rows ?? []).reduce(
-    (sum, row) => sum + (row.leads ?? 0),
-    0,
-  );
-  const forecastMetricValue = conversionsKpi
-    ? conversionsKpi.value_display
-    : totalSimulatedLeads > 0
-      ? totalSimulatedLeads.toLocaleString('en-IN')
-      : '—';
+
+  const conversionsDisplay = conversionsKpi ? conversionsKpi.value_display : '—';
+  const cplDisplay = cplKpi ? cplKpi.value_display : '—';
+  const spendDisplay = simRows.length > 0 ? formatInrCurrency(simulatedSpend) : '—';
+
   const recentRuns = runs.slice(0, 5);
+  const abResult = metricsRun?.analytics_output?.ab_test_result;
+  const abAssessment = metricsRun?.analytics_output?.ab_test_assessment;
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-6">
+    <div className="flex w-full min-w-0 flex-col gap-7">
       <PageHeader
-        title="Overview"
-        description="Your marketing performance, campaigns and insights at a glance."
+        title="Dashboard"
+        description="Campaign overview, simulated performance trends, pending approvals, and A/B test status."
         actions={
-          <Link to="/workspace">
+          <Link to="/new-campaign">
             <Button variant="primary" size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />}>
               New Campaign
             </Button>
@@ -78,25 +110,36 @@ export function CommandCenterPage() {
         }
       />
 
+      {apiError && (
+        <div
+          role="alert"
+          className="flex items-center gap-2.5 rounded-[6px] border border-danger/40 bg-danger/10 px-4 py-3 text-xs text-danger"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{apiError}</span>
+        </div>
+      )}
+
       {isBootstrapping ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
         </div>
       ) : totalCampaigns === 0 && !activeRun ? (
-        <Card className="border-t-4 border-t-[#B65338]">
+        <Card className="border-t-4 border-t-cobalt">
           <CardHeader>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="max-w-lg">
                 <CardTitle className="text-xl">No campaigns yet</CardTitle>
                 <CardDescription className="mt-1.5 text-sm">
-                  Create your first campaign brief in Workspace to generate strategy, content, and
-                  forecast estimates.
+                  Create your first campaign brief in New Campaign to run the 6-agent strategy
+                  pipeline, Brand Guard, and simulated forecast.
                 </CardDescription>
               </div>
-              <Link to="/workspace" className="shrink-0">
+              <Link to="/new-campaign" className="shrink-0">
                 <Button variant="primary" leftIcon={<Plus className="h-4 w-4" />}>
                   Create Campaign Brief
                 </Button>
@@ -106,200 +149,220 @@ export function CommandCenterPage() {
         </Card>
       ) : (
         <>
-          {/* 1. Key Metrics */}
-          <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-[6px] border border-deep-blue bg-surface p-5">
+          {/* Top KPI Row: 5 required metrics */}
+          <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="rounded-[6px] border border-deep-blue border-t-[3px] border-t-cobalt bg-surface p-5 shadow-xs">
               <span className="text-xs font-medium text-text-secondary">Total Campaigns</span>
-              <p className="mt-2 font-mono text-2xl font-semibold text-text-primary tabular-nums">
+              <p className="mt-2 font-mono text-3xl font-semibold text-text-primary tabular-nums">
                 {totalCampaigns.toLocaleString('en-IN')}
               </p>
-              <p className="mt-1 text-xs text-text-muted">Saved in workspace</p>
+              <p className="mt-1.5 text-xs text-text-muted">Saved in SQLite</p>
             </div>
 
-            <div className="rounded-[6px] border border-deep-blue bg-surface p-5">
-              <span className="text-xs font-medium text-text-secondary">Pending Approval</span>
-              <p className="mt-2 font-mono text-2xl font-semibold text-text-primary tabular-nums">
+            <div className="rounded-[6px] border border-deep-blue border-t-[3px] border-t-amber bg-surface p-5 shadow-xs">
+              <span className="text-xs font-medium text-text-secondary">Pending Approvals</span>
+              <p className="mt-2 font-mono text-3xl font-semibold text-amber tabular-nums">
                 {pendingApprovalCount.toLocaleString('en-IN')}
               </p>
-              <p className="mt-1 text-xs text-text-muted">Awaiting review</p>
+              <p className="mt-1.5 text-xs text-text-muted">Awaiting human decision</p>
             </div>
 
-            <div className="rounded-[6px] border border-deep-blue bg-surface p-5">
-              <span className="text-xs font-medium text-text-secondary">
-                {conversionsKpi ? 'Forecast Conversions' : 'Forecast Leads'}
-              </span>
-              <p className="mt-2 font-mono text-2xl font-semibold text-text-primary tabular-nums">
-                {forecastMetricValue}
+            <div className="rounded-[6px] border border-deep-blue border-t-[3px] border-t-lilac bg-surface p-5 shadow-xs">
+              <span className="text-xs font-medium text-text-secondary">Spend (Simulated)</span>
+              <p className="mt-2 font-mono text-3xl font-semibold text-text-primary tabular-nums">
+                {spendDisplay}
               </p>
-              <p className="mt-1 text-xs text-text-muted">
-                {activeRun ? 'Forecast estimate' : 'Select a campaign'}
+              <p className="mt-1.5 text-xs text-text-muted">
+                {metricsRun ? metricsRun.business_name : 'No active campaign'}
               </p>
             </div>
 
-            <div className="rounded-[6px] border border-deep-blue bg-surface p-5">
-              <span className="text-xs font-medium text-text-secondary">Proposed Budget</span>
-              <p className="mt-2 font-mono text-2xl font-semibold text-text-primary tabular-nums">
-                {activeRun ? formatInrCurrency(activeRun.total_budget) : '—'}
+            <div className="rounded-[6px] border border-deep-blue border-t-[3px] border-t-emerald bg-surface p-5 shadow-xs">
+              <span className="text-xs font-medium text-text-secondary">Conversions</span>
+              <p className="mt-2 font-mono text-3xl font-semibold text-emerald tabular-nums">
+                {conversionsDisplay}
               </p>
-              <p className="mt-1 text-xs text-text-muted">
-                {activeRun ? `${activeRun.campaign_duration_days} days planned` : 'No active brief'}
+              <p className="mt-1.5 text-xs text-text-muted">
+                {conversionsKpi ? 'Simulated forecast' : 'Awaiting simulation'}
+              </p>
+            </div>
+
+            <div className="rounded-[6px] border border-deep-blue border-t-[3px] border-t-cobalt bg-surface p-5 shadow-xs">
+              <span className="text-xs font-medium text-text-secondary">Average CPL</span>
+              <p className="mt-2 font-mono text-3xl font-semibold text-cobalt tabular-nums">
+                {cplDisplay}
+              </p>
+              <p className="mt-1.5 text-xs text-text-muted">
+                {cplKpi ? `Target: ${cplKpi.target_display}` : 'Awaiting simulation'}
               </p>
             </div>
           </section>
 
-          {/* 2. Active Campaign Summary & Status */}
-          {activeRun && (
+          {/* Middle Row: Daily Conversions Line Chart & Channel Comparison Bar Chart */}
+          <Suspense
+            fallback={
+              <div className="grid gap-5 lg:grid-cols-2">
+                <Skeleton className="h-72" />
+                <Skeleton className="h-72" />
+              </div>
+            }
+          >
+            <DashboardCharts run={metricsRun} />
+          </Suspense>
+
+          {/* Bottom Row: Needs Your Action, Recent Campaigns, A/B Test Status */}
+          <div className="grid gap-5 lg:grid-cols-3">
+            {/* Needs your action */}
             <Card>
-              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-display text-lg font-semibold text-text-primary">
-                      {activeRun.business_name}
-                    </h2>
-                    <Badge variant={approvalBadgeVariant(activeRun.approval_status)}>
-                      {formatApprovalStatus(activeRun.approval_status)}
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle>Needs Your Action</CardTitle>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={pendingApprovalCount > 0 ? 'warning' : 'emerald'}>
+                      {pendingApprovalCount}
                     </Badge>
-                    <Badge variant="neutral">
-                      {formatWorkflowStatus(activeRun.workflow_status)}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 text-sm text-text-secondary">{activeRun.campaign_goal}</p>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-text-muted">
-                    <span>
-                      Target:{' '}
-                      <strong className="font-mono text-text-primary">
-                        {activeRun.target_registrations.toLocaleString('en-IN')}
-                      </strong>
-                    </span>
-                    {cplKpi && (
-                      <span>
-                        Forecast CPL:{' '}
-                        <strong className="font-mono text-text-primary">
-                          {cplKpi.value_display}
-                        </strong>
-                      </span>
-                    )}
-                    <span>{activeRun.location}</span>
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <Link to="/workflow">
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
-                    >
-                      {activeRun.approval_status === 'PENDING'
-                        ? 'Review & Approve'
-                        : 'Open Workflow'}
-                    </Button>
-                  </Link>
-                  <Link to="/reports">
-                    <Button variant="secondary" size="sm">
-                      View Report
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-            </Card>
-          )}
-
-          {/* 3. Campaign Performance Chart */}
-          {hasChartData && (
-            <section className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-lg font-semibold text-text-primary">
-                    Campaign Performance
-                  </h2>
-                  <p className="text-xs text-text-secondary">
-                    Forecast estimates clearly separated from verified live results.
-                  </p>
-                </div>
-                <Link to="/analytics" className="text-xs font-medium text-cobalt hover:underline">
-                  Full analytics →
-                </Link>
-              </div>
-              <Suspense fallback={<Skeleton className="h-60" />}>
-                <BudgetAndChannelCharts />
-              </Suspense>
-            </section>
-          )}
-
-          {/* 4. Recent Campaigns */}
-          <section className="flex flex-col gap-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="font-display text-lg font-semibold text-text-primary">
-                Recent Campaigns
-              </h2>
-              <Link to="/reports" className="text-xs font-medium text-cobalt hover:underline">
-                View all →
-              </Link>
-            </div>
-
-            <div className="overflow-x-auto rounded-[6px] border border-deep-blue bg-surface">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead className="border-b border-deep-blue bg-surface-elevated/70">
-                  <tr>
-                    <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
-                      Campaign
-                    </th>
-                    <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
-                      Status
-                    </th>
-                    <th className="px-4 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
-                      Budget
-                    </th>
-                    <th className="px-4 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
-                      Last Updated
-                    </th>
-                    <th className="px-4 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
-                      Action
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-deep-blue/75">
-                  {recentRuns.map((run) => {
-                    const isCurrent = activeRun?.run_id === run.run_id;
-                    return (
-                      <tr
-                        key={run.run_id}
-                        className={isCurrent ? 'bg-surface-elevated/50' : 'hover:bg-canvas/60'}
+                    {pendingApprovalCount > 4 && (
+                      <Link
+                        to="/reports"
+                        className="text-xs font-medium text-cobalt hover:underline"
                       >
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-text-primary">{run.business_name}</p>
-                          <p className="line-clamp-1 max-w-md text-xs text-text-secondary">
-                            {run.campaign_goal}
+                        View all →
+                      </Link>
+                    )}
+                  </div>
+                </div>
+                <CardDescription>Campaigns paused at Human Approval</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2.5">
+                {pendingApprovalRuns.length === 0 ? (
+                  <p className="text-xs text-text-secondary">
+                    No campaigns currently awaiting approval.
+                  </p>
+                ) : (
+                  pendingApprovalRuns.slice(0, 4).map((run) => (
+                    <div
+                      key={run.run_id}
+                      className="flex items-center justify-between gap-2 rounded-[5px] border border-deep-blue bg-surface-elevated/60 p-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-text-primary">
+                          {run.business_name}
+                        </p>
+                        <p className="truncate text-text-muted">
+                          {formatInrCurrency(run.total_budget)} · {run.campaign_duration_days}d
+                        </p>
+                      </div>
+                      <Link
+                        to="/workflow"
+                        onClick={() => void loadRun(run.run_id)}
+                        className="shrink-0"
+                      >
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          rightIcon={<ArrowRight className="h-3 w-3" />}
+                        >
+                          Review
+                        </Button>
+                      </Link>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+
+            {/* A/B Test Status */}
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <FlaskConical className="h-4 w-4 text-cobalt" aria-hidden="true" />
+                    <CardTitle>A/B Test Status</CardTitle>
+                  </div>
+                  <Badge variant={abResult?.winner ? 'emerald' : 'warning'}>
+                    {abResult?.winner ? `Winner: ${abResult.winner}` : 'Min 30 / variant'}
+                  </Badge>
+                </div>
+                <CardDescription>
+                  {metricsRun ? metricsRun.business_name : 'Select a campaign'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3 text-xs">
+                {abAssessment ? (
+                  <>
+                    <p className="rounded-[5px] border border-deep-blue bg-surface-elevated/60 p-3 text-text-primary">
+                      {abAssessment}
+                    </p>
+                    {abResult && (
+                      <div className="grid grid-cols-2 gap-2 font-mono">
+                        <div className="rounded-[4px] border border-deep-blue p-2.5">
+                          <span className="text-text-muted">{abResult.variant_a}</span>
+                          <p className="mt-0.5 font-semibold text-text-primary">
+                            {abResult.conversions_a}/{abResult.visitors_a} (
+                            {(abResult.rate_a * 100).toFixed(2)}%)
                           </p>
-                        </td>
-                        <td className="px-4 py-3">
+                        </div>
+                        <div className="rounded-[4px] border border-deep-blue p-2.5">
+                          <span className="text-text-muted">{abResult.variant_b}</span>
+                          <p className="mt-0.5 font-semibold text-text-primary">
+                            {abResult.conversions_b}/{abResult.visitors_b} (
+                            {(abResult.rate_b * 100).toFixed(2)}%)
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-text-secondary">
+                    A/B test evaluation will appear after campaign approval and simulated execution.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Recent Campaigns */}
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle>Recent Campaigns</CardTitle>
+                  <Link to="/reports" className="text-xs font-medium text-cobalt hover:underline">
+                    View all →
+                  </Link>
+                </div>
+                <CardDescription>Latest saved workflow runs</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                {recentRuns.map((run) => {
+                  const isCurrent = activeRun?.run_id === run.run_id;
+                  return (
+                    <div
+                      key={run.run_id}
+                      className="flex items-center justify-between gap-2 rounded-[5px] border border-deep-blue bg-surface-elevated/50 px-3 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-text-primary">
+                          {run.business_name}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <Badge variant={approvalBadgeVariant(run.approval_status)}>
                             {formatApprovalStatus(run.approval_status)}
                           </Badge>
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono text-xs text-text-primary tabular-nums">
-                          {formatInrCurrency(run.total_budget)}
-                        </td>
-                        <td className="px-4 py-3 text-right text-xs text-text-muted whitespace-nowrap">
-                          {formatShortDate(run.created_at)}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <Button
-                            size="sm"
-                            variant={isCurrent ? 'secondary' : 'outline'}
-                            onClick={() => void loadRun(run.run_id)}
-                          >
-                            {isCurrent ? 'Active' : 'Open'}
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                          <span className="text-text-muted">{formatShortDate(run.created_at)}</span>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant={isCurrent ? 'secondary' : 'outline'}
+                        onClick={() => void loadRun(run.run_id)}
+                      >
+                        {isCurrent ? 'Active' : 'Open'}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          </div>
         </>
       )}
     </div>

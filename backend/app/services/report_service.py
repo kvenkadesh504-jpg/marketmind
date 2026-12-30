@@ -34,7 +34,7 @@ def build_final_marketing_report(state: dict[str, Any]) -> dict[str, Any]:
         reason_text = "; ".join(review_reasons) if review_reasons else "Brand Guard REVIEW items acknowledged"
         note_text = f" Note: {approval_feedback_note}." if approval_feedback_note else ""
         recommendations.append(
-            f"Human Approval REVIEW override acknowledged (decision={approval_status}): {reason_text}.{note_text}"
+            f"Reviewer approved with warnings (REVIEW override acknowledged): {reason_text}.{note_text}"
         )
     elif not recommendations:
         recommendations = [
@@ -43,22 +43,41 @@ def build_final_marketing_report(state: dict[str, Any]) -> dict[str, Any]:
 
     summary_suffix = ""
     if brand_guard_status == "REJECT":
-        summary_suffix = " Execution blocked: Brand Guard REJECT cannot be overridden by Human Approval."
+        summary_suffix = "Execution blocked: Brand Guard REJECT cannot be overridden by Human Approval."
     elif review_override_acknowledged:
-        summary_suffix = " REVIEW override acknowledged by explicit Human Approval."
+        summary_suffix = "Reviewer approved with warnings acknowledged."
 
-    if approval_status != "APPROVED" or brand_guard_status == "REJECT" or not kpis:
+    errors = list(state.get("errors") or [])
+    if errors:
         executive_summary = (
-            f"PRE-APPROVAL STRATEGY SUMMARY for {business_name} ({location}): "
-            f"Planned {duration_days}-day campaign targeting '{campaign_goal}' on ₹{total_budget:,.0f}. "
-            f"Brand Guard: {brand_guard_status}. Human Approval: {approval_status}.{summary_suffix} "
-            "Planning preview only — final executive analytics report awaits approval, simulation, and analytics."
+            f"WORKFLOW FAILED for {business_name} ({location}):\n"
+            f"Goal: {campaign_goal} ({duration_days} days)\n"
+            f"Budget: ₹{total_budget:,.0f}\n"
+            f"Result: Execution encountered an error ({errors[-1]}).\n"
+            "Next Step: Review the error trace and retry recovery."
+        )
+    elif approval_status != "APPROVED" or brand_guard_status == "REJECT" or not kpis:
+        executive_summary = (
+            f"PRE-APPROVAL STRATEGY SUMMARY for {business_name} ({location}):\n"
+            f"Goal: {campaign_goal} ({duration_days} days)\n"
+            f"Budget: ₹{total_budget:,.0f}\n"
+            f"Result: Brand Guard is {brand_guard_status}; Human Approval is {approval_status}. {summary_suffix}\n"
+            "Next Step: Complete Human Approval before simulated execution and final analytics can run."
         )
     else:
+        reg_kpi = next((k for k in kpis if k.kpi_name == "Registrations"), None)
+        cpl_kpi = next((k for k in kpis if k.kpi_name == "Cost per Registration (CPL)"), None)
+        result_line = (
+            f"Forecast {reg_kpi.value_display} conversions at {cpl_kpi.value_display} CPL (simulated)"
+            if reg_kpi and cpl_kpi
+            else "Simulated campaign preview completed"
+        )
         executive_summary = (
-            f"FINAL EXECUTIVE ANALYTICS REPORT for {business_name} ({location}): "
-            f"Completed {duration_days}-day Campaign Preview targeting '{campaign_goal}' on ₹{total_budget:,.0f}. "
-            f"Brand Guard: {brand_guard_status}. Human Approval: {approval_status}.{summary_suffix}"
+            f"FINAL EXECUTIVE ANALYTICS REPORT for {business_name} ({location}):\n"
+            f"Goal: {campaign_goal} ({duration_days} days)\n"
+            f"Budget: ₹{total_budget:,.0f}\n"
+            f"Result: {result_line}. Brand Guard: {brand_guard_status}; Approval: {approval_status}. {summary_suffix}\n"
+            "Next Step: Validate real performance on a controlled test budget and iterate strategy if needed."
         )
 
     report = FinalMarketingReport(

@@ -25,8 +25,14 @@ def _pdf_escape(text: str) -> str:
     return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
 
-def build_report_pdf_bytes(report: dict[str, Any]) -> bytes:
-    """Render a structured FinalMarketingReport dict into a valid multi-line PDF document."""
+def build_report_pdf_bytes(
+    report: dict[str, Any],
+    *,
+    state: dict[str, Any] | None = None,
+    run_id: str | None = None,
+    created_at: str | None = None,
+) -> bytes:
+    """Render a structured FinalMarketingReport dict (plus optional workflow state) into a valid multi-line PDF document."""
     business_name = str(report.get("business_name") or "Business")
     location = str(report.get("location") or "Target market")
     goal = str(report.get("campaign_goal") or "")
@@ -40,9 +46,31 @@ def build_report_pdf_bytes(report: dict[str, Any]) -> bytes:
     kpis = list(report.get("kpis") or [])
     recommendations = list(report.get("recommendations") or [])
 
+    state_dict = state or {}
+    industry = str(state_dict.get("industry") or "")
+    product_or_offer = str(state_dict.get("product_or_offer") or "")
+    target_audience = str(state_dict.get("target_audience") or "")
+    target_registrations = int(state_dict.get("target_registrations", 0) or 0)
+    customer_output = state_dict.get("customer_output") or {}
+    personas = list(customer_output.get("personas") or [])
+    strategy_output = state_dict.get("strategy_output") or {}
+    positioning = str(strategy_output.get("positioning_statement") or "")
+    channel_split = list(strategy_output.get("channel_split") or [])
+    content_output = state_dict.get("content_output") or {}
+    variants = list(content_output.get("variants") or [])
+    actual_rows = [
+        r for r in (state_dict.get("actual_rows") or []) if r.get("data_status") == "REAL"
+    ]
+
+    meta_parts = [f"Business: {business_name}", f"Location: {location}"]
+    if run_id:
+        meta_parts.append(f"Run ID: {run_id}")
+    if created_at:
+        meta_parts.append(f"Date: {str(created_at)[:10]}")
+
     lines: list[tuple[str, int, str]] = [
-        ("F2", 16, "MarketMind AI - Campaign Intelligence Report"),
-        ("F1", 10, f"Business: {business_name} | Location: {location}"),
+        ("F2", 16, "MARKETMIND AI - Campaign Executive Report"),
+        ("F1", 10, " | ".join(meta_parts)),
         ("F1", 10, f"Goal: {goal}"),
         (
             "F1",
@@ -51,14 +79,66 @@ def build_report_pdf_bytes(report: dict[str, Any]) -> bytes:
             f"Brand Guard: {brand_guard_status} | Approval: {approval_status} | Workflow: {workflow_status}",
         ),
         ("F1", 8, ""),
-        ("F2", 12, "Executive Summary"),
+        ("F2", 12, "1. Executive Summary (Forecast - Not Actual Results)"),
     ]
 
     for wrapped in textwrap.wrap(_ascii_clean(executive_summary), width=92):
         lines.append(("F1", 10, wrapped))
 
+    if industry or product_or_offer or target_audience:
+        lines.append(("F1", 8, ""))
+        lines.append(("F2", 12, "2. Business & Campaign Overview"))
+        if industry:
+            lines.append(("F1", 10, f"Industry: {industry}"))
+        if product_or_offer:
+            for wrapped in textwrap.wrap(_ascii_clean(f"Offer: {product_or_offer}"), width=92):
+                lines.append(("F1", 10, wrapped))
+        if target_audience:
+            for wrapped in textwrap.wrap(_ascii_clean(f"Audience: {target_audience}"), width=92):
+                lines.append(("F1", 10, wrapped))
+        if target_registrations > 0:
+            lines.append(("F1", 10, f"Target Conversions: {target_registrations:,} in {duration_days} days"))
+
+    if personas:
+        lines.append(("F1", 8, ""))
+        lines.append(("F2", 12, "3. Target Audience Analysis (HYPOTHESIS)"))
+        for p in personas[:3]:
+            pname = str(p.get("persona") or "Segment")
+            need = str(p.get("profile_and_need") or "")
+            barrier = str(p.get("barrier_or_motivation") or "")
+            for wrapped in textwrap.wrap(_ascii_clean(f"- {pname}: {need} (Objection/Driver: {barrier})"), width=90):
+                lines.append(("F1", 9, wrapped))
+
+    if positioning or channel_split:
+        lines.append(("F1", 8, ""))
+        lines.append(("F2", 12, "4 & 5. Marketing Strategy & Channel Budget Allocation (PROPOSED)"))
+        if positioning:
+            for wrapped in textwrap.wrap(_ascii_clean(f"Positioning: {positioning}"), width=92):
+                lines.append(("F1", 10, wrapped))
+        for ch in channel_split:
+            cname = str(ch.get("channel") or "Channel")
+            pct = float(ch.get("share_pct") or ch.get("budget_share_pct") or 0.0)
+            amt = float(ch.get("budget_inr") or ch.get("allocated_budget") or (total_budget * pct / 100.0))
+            role = str(ch.get("role") or "")
+            lines.append(("F1", 9, f"- {cname}: {pct:.0f}% (INR {amt:,.0f}) - {role}"))
+
+    if variants:
+        lines.append(("F1", 8, ""))
+        lines.append(("F2", 12, "6. Creative Content & A/B Testing Summary"))
+        for v in variants[:4]:
+            vid = str(v.get("ad_variant") or "")
+            ch = str(v.get("channel") or "")
+            hl = str(v.get("headline") or "")
+            cta = str(v.get("cta") or "")
+            for wrapped in textwrap.wrap(_ascii_clean(f"- [{vid}] {ch}: \"{hl}\" | CTA: {cta}"), width=90):
+                lines.append(("F1", 9, wrapped))
+
     lines.append(("F1", 8, ""))
-    lines.append(("F2", 12, "KPI Summary (Forecast / Estimated Results)"))
+    lines.append(("F2", 12, "7. Brand Guard & Human Approval Status"))
+    lines.append(("F1", 10, f"Brand Guard: {brand_guard_status} | Human Approval: {approval_status}"))
+
+    lines.append(("F1", 8, ""))
+    lines.append(("F2", 12, "8. Forecast Performance KPIs (SIMULATED - Not Actual Results)"))
     if not kpis:
         lines.append(("F1", 10, "No forecast KPIs generated yet (awaiting approval and simulation)."))
     else:
@@ -69,8 +149,15 @@ def build_report_pdf_bytes(report: dict[str, Any]) -> bytes:
             status = str(kpi.get("data_status", "SIMULATED"))
             lines.append(("F1", 9, f"- {name}: {val} | Target: {target} [{status}]"))
 
+    if actual_rows:
+        real_imp = sum(int(r.get("impressions", 0)) for r in actual_rows)
+        real_clk = sum(int(r.get("clicks", 0)) for r in actual_rows)
+        real_reg = sum(int(r.get("registrations", 0)) for r in actual_rows)
+        real_spd = sum(float(r.get("spend", 0.0)) for r in actual_rows)
+        lines.append(("F1", 9, f"VERIFIED ACTUALS ({len(actual_rows)} row(s)): Impressions {real_imp:,} | Clicks {real_clk:,} | Conversions {real_reg:,} | Spend INR {real_spd:,.0f}"))
+
     lines.append(("F1", 8, ""))
-    lines.append(("F2", 12, "Optimization Recommendations"))
+    lines.append(("F2", 12, "9. AI Optimization Recommendations"))
     if not recommendations:
         lines.append(("F1", 10, "No recommendations recorded."))
     else:
@@ -80,7 +167,8 @@ def build_report_pdf_bytes(report: dict[str, Any]) -> bytes:
                 lines.append(("F1", 10, f"{prefix}{wrapped}"))
 
     lines.append(("F1", 8, ""))
-    lines.append(("F2", 11, "Simulation & Governance Disclosure"))
+    lines.append(("F2", 11, "10. Risks, Limitations & Next Steps"))
+    lines.append(("F1", 9, "Next Step: Begin with a controlled campaign test, collect actual advertising metrics, and compare against forecast before scaling."))
     for wrapped in textwrap.wrap(_ascii_clean(disclaimer), width=92):
         lines.append(("F1", 9, wrapped))
 

@@ -138,6 +138,22 @@ const PIPELINE_NODES: readonly WorkflowNodeDef[] = [
   },
 ];
 
+function formatAuditDetail(detail: string): string {
+  if (!detail.includes('review_override_acknowledged=')) {
+    return detail;
+  }
+  const hasOverride = detail.includes('review_override_acknowledged=True');
+  const noteMatch = detail.match(/note=([^;]*)/);
+  const reasonsMatch = detail.match(/reasons=([^;]*)/);
+  const note = noteMatch?.[1]?.trim();
+  const reasons = reasonsMatch?.[1]?.trim();
+  const prefix = hasOverride ? 'Reviewer approved with warnings' : 'Reviewer decision recorded';
+  const parts = [prefix];
+  if (note) parts.push(`Note: ${note}`);
+  if (reasons) parts.push(`Warnings: ${reasons}`);
+  return parts.join(' · ');
+}
+
 function statusToBadgeVariant(status: NodeStatus): BadgeVariant {
   switch (status) {
     case 'Completed':
@@ -183,6 +199,7 @@ function resolveNodeStatus(
 
   if (node.id === 'execution' || node.id === 'analytics' || node.id === 'report') {
     if (guardRejected || approvalRejected) return 'Rejected';
+    if (run.workflow_status === 'FAILED' && !latest && node.id !== 'report') return 'Pending';
     if (run.approval_status !== 'APPROVED') return 'Waiting for Approval';
     if (node.id === 'execution') {
       const hasSim = (run.execution_output?.simulated_rows?.length ?? 0) > 0;
@@ -193,10 +210,12 @@ function resolveNodeStatus(
       return latest && hasKpis ? 'Completed' : 'Pending';
     }
     // Stage 10 (Final Executive Report) is only Completed after execution & analytics finish.
-    const execTrace = run.execution_trace.find((e) => e.stage === 'Campaign Execution Agent');
-    const analyticsTrace = run.execution_trace.find(
+    const execMatches = run.execution_trace.filter((e) => e.stage === 'Campaign Execution Agent');
+    const analyticsMatches = run.execution_trace.filter(
       (e) => e.stage === 'Analytics & Optimization Agent',
     );
+    const execTrace = execMatches[execMatches.length - 1];
+    const analyticsTrace = analyticsMatches[analyticsMatches.length - 1];
     if (execTrace?.status === 'FAILED' || analyticsTrace?.status === 'FAILED') {
       return 'Failed';
     }
@@ -707,7 +726,9 @@ function renderStageReport(nodeId: string, run: WorkflowRunDetailResponse) {
                     <span className="font-semibold text-text-primary">{entry.stage}</span>
                     <span className="font-mono text-[11px] text-text-muted">{entry.timestamp}</span>
                   </div>
-                  {entry.detail && <p className="mt-1 text-text-secondary">{entry.detail}</p>}
+                  {entry.detail && (
+                    <p className="mt-1 text-text-secondary">{formatAuditDetail(entry.detail)}</p>
+                  )}
                 </div>
               ))
             )}
@@ -1030,14 +1051,14 @@ export function WorkflowPage() {
                             onClick={() => setSelectedId(step.nodeId)}
                             className={`flex flex-col justify-between gap-2 rounded-[5px] border p-3 text-left transition-colors duration-150 cursor-pointer ${
                               isSelected
-                                ? 'border-[#202124] bg-[#202124] text-[#F5F0E7]'
+                                ? 'border-lilac bg-surface-elevated text-text-primary'
                                 : 'border-deep-blue bg-canvas/55 hover:border-lilac hover:bg-surface-elevated/65'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-1">
                               <span
                                 className={`font-mono text-[10px] font-semibold ${
-                                  isSelected ? 'text-[#D98B68]' : 'text-text-muted'
+                                  isSelected ? 'text-lilac' : 'text-text-muted'
                                 }`}
                               >
                                 {String(index + 1).padStart(2, '0')}
@@ -1051,7 +1072,7 @@ export function WorkflowPage() {
                             <div>
                               <p
                                 className={`text-sm font-semibold ${
-                                  isSelected ? 'text-[#F5F0E7]' : 'text-text-primary'
+                                  isSelected ? 'text-text-primary' : 'text-text-primary'
                                 }`}
                               >
                                 {step.nodeId === 'report' &&
@@ -1061,7 +1082,7 @@ export function WorkflowPage() {
                               </p>
                               <p
                                 className={`mt-0.5 text-xs ${
-                                  isSelected ? 'text-[#D8D1C7]' : 'text-text-secondary'
+                                  isSelected ? 'text-text-secondary' : 'text-text-secondary'
                                 }`}
                               >
                                 {step.nodeId === 'report' &&
@@ -1114,7 +1135,7 @@ export function WorkflowPage() {
                         onClick={() => setSelectedId(node.id)}
                         className={`flex flex-col justify-between gap-2 rounded-[5px] border p-3.5 text-left transition-colors duration-150 cursor-pointer ${
                           isSelected
-                            ? 'border-[#202124] bg-[#202124] text-[#F5F0E7]'
+                            ? 'border-lilac bg-surface-elevated text-text-primary'
                             : 'border-deep-blue bg-canvas/55 hover:border-lilac hover:bg-surface-elevated/65'
                         }`}
                       >
@@ -1122,7 +1143,7 @@ export function WorkflowPage() {
                           <span className="inline-flex items-center gap-1.5">
                             <span
                               className={`font-mono text-[10px] font-semibold ${
-                                isSelected ? 'text-[#D98B68]' : 'text-text-muted'
+                                isSelected ? 'text-lilac' : 'text-text-muted'
                               }`}
                             >
                               {String(index + 1).padStart(2, '0')}
@@ -1145,20 +1166,14 @@ export function WorkflowPage() {
                           </span>
                           {index < PIPELINE_NODES.length - 1 && (index + 1) % 5 !== 0 && (
                             <ArrowRight
-                              className={`hidden h-3.5 w-3.5 lg:block ${isSelected ? 'text-[#D98B68]' : 'text-text-muted'}`}
+                              className={`hidden h-3.5 w-3.5 lg:block ${isSelected ? 'text-lilac' : 'text-text-muted'}`}
                               aria-hidden="true"
                             />
                           )}
                         </div>
                         <div>
-                          <p
-                            className={`text-sm font-semibold ${isSelected ? 'text-[#F5F0E7]' : 'text-text-primary'}`}
-                          >
-                            {meta.label}
-                          </p>
-                          <p
-                            className={`mt-0.5 text-xs line-clamp-2 ${isSelected ? 'text-[#D8D1C7]' : 'text-text-secondary'}`}
-                          >
+                          <p className="text-sm font-semibold text-text-primary">{meta.label}</p>
+                          <p className="mt-0.5 text-xs line-clamp-2 text-text-secondary">
                             {meta.description}
                           </p>
                         </div>
@@ -1168,7 +1183,7 @@ export function WorkflowPage() {
                           </Badge>
                           {typeof latest?.duration_ms === 'number' && (
                             <span
-                              className={`inline-flex items-center gap-1 font-mono text-[11px] ${isSelected ? 'text-[#D98B68]' : 'text-text-muted'}`}
+                              className={`inline-flex items-center gap-1 font-mono text-[11px] ${isSelected ? 'text-lilac' : 'text-text-muted'}`}
                             >
                               <Clock className="h-3 w-3" aria-hidden="true" />
                               {latest.duration_ms.toFixed(1)} ms
@@ -1194,7 +1209,7 @@ export function WorkflowPage() {
               <CardContent className="flex flex-col gap-4">
                 {selectedTrace?.detail && (
                   <div className="rounded-[4px] border border-amber/40 bg-[var(--mm-amber-soft)] px-3.5 py-2.5 text-xs text-[var(--mm-amber-text)]">
-                    <strong>Audit Detail:</strong> {selectedTrace.detail}
+                    <strong>Audit Detail:</strong> {formatAuditDetail(selectedTrace.detail)}
                   </div>
                 )}
 
@@ -1299,7 +1314,9 @@ export function WorkflowPage() {
                         Latest audit ({approvalLogs.length}):
                       </span>
                       <p className="mt-0.5 text-text-secondary">
-                        {latestApproval.detail ?? latestApproval.stage}
+                        {latestApproval.detail
+                          ? formatAuditDetail(latestApproval.detail)
+                          : latestApproval.stage}
                       </p>
                     </div>
                   );

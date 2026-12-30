@@ -13,7 +13,7 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 const variantClasses: Record<BadgeVariant, string> = {
   neutral: 'bg-surface-elevated text-text-secondary border-deep-blue',
   teal: 'bg-[var(--mm-sage-soft)] text-[var(--mm-sage-text)] border-emerald/35',
-  violet: 'bg-[var(--mm-violet-soft)] text-[var(--mm-violet-text)] border-[#D98B68]/50',
+  violet: 'bg-[var(--mm-violet-soft)] text-[var(--mm-violet-text)] border-lilac/50',
   emerald: 'bg-[var(--mm-sage-soft)] text-[var(--mm-sage-text)] border-emerald/35',
   info: 'bg-[var(--mm-teal-soft)] text-[var(--mm-teal-text)] border-cobalt/35',
   warning: 'bg-[var(--mm-amber-soft)] text-[var(--mm-amber-text)] border-amber/35',

@@ -103,10 +103,16 @@ def execute_node_safely(
 
 def route_after_human_approval(state: MarketingWorkflowState) -> str:
     """
-    Conditional edge: only run simulated execution & analytics when Human Approval == APPROVED
-    AND Brand Guard overall_status != REJECT (REJECT is non-overridable).
+    Conditional edge: only run simulated execution & analytics when:
+    - no upstream errors exist,
+    - Campaign Planning Service validated the plan as READY,
+    - Brand Guard overall_status != REJECT (REJECT is non-overridable), and
+    - Human Approval == APPROVED.
     """
     if state.get("errors"):
+        return "final_report"
+    plan_output = state.get("campaign_plan_output") or {}
+    if plan_output and plan_output.get("status") != "READY":
         return "final_report"
     brand_guard_status = str((state.get("brand_guard_output") or {}).get("overall_status", "REVIEW"))
     if brand_guard_status == "REJECT":

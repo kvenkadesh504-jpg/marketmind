@@ -133,9 +133,12 @@ def evaluate_claim_safety(
     normalized = text.lower()
 
     for pattern, reason in PROHIBITED_PATTERNS:
-        if pattern.search(text):
+        match = pattern.search(text)
+        if match:
             decision = "REJECT"
-            reasons.append(reason)
+            reasons.append(
+                f"{reason} Flagged phrase: '{match.group(0)}' — remove this claim before resubmitting."
+            )
 
     if prohibited_claims:
         for claim in prohibited_claims:
@@ -146,10 +149,14 @@ def evaluate_claim_safety(
 
     has_approved_backing = _matches_approved_claims(normalized, approved_claims)
     for pattern, reason in FACTUAL_OR_PROMOTIONAL_PATTERNS:
-        if pattern.search(text) and not has_approved_backing:
+        match = pattern.search(text)
+        if match and not has_approved_backing:
             if decision != "REJECT":
                 decision = "REVIEW"
-            reasons.append(reason)
+            reasons.append(
+                f"{reason} Flagged phrase: '{match.group(0)}' — replace with factual product benefits "
+                "or add verified evidence to Approved Claims."
+            )
 
     return decision, reasons
 

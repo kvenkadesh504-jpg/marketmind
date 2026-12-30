@@ -1,4 +1,12 @@
-import { ArrowRight, CheckCircle2, ChevronDown, Play, RotateCcw, Save } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  Play,
+  RotateCcw,
+  Save,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useToast } from '@/app/useToast';
@@ -12,12 +20,11 @@ import {
   CardHeader,
   CardTitle,
   Input,
-  Select,
 } from '@/components/ui';
 import { formatBrandGuardStatus, formatWorkflowStatus } from '@/lib';
 import { marketmindApi } from '@/services/api';
 import { MAX_CAMPAIGN_BUDGET, MIN_CAMPAIGN_BUDGET } from '@/types/api';
-import type { ApprovalDecision, BusinessGoalInputPayload, CampaignBriefResponse } from '@/types';
+import type { BusinessGoalInputPayload, CampaignBriefResponse } from '@/types';
 
 const DEFAULT_PROHIBITED_CLAIMS = [
   'Guaranteed jobs, placements, income, or outcomes',
@@ -45,6 +52,12 @@ const BLANK_INPUT: BusinessGoalInputPayload = {
   human_approval_decision: 'PENDING',
 };
 
+const BRIEF_STEPS = [
+  { id: 1, title: 'Business' },
+  { id: 2, title: 'Audience & Goal' },
+  { id: 3, title: 'Budget & Brand Rules' },
+] as const;
+
 function parseListInput(raw: string): string[] {
   return raw
     .split(/\r?\n|,/)
@@ -59,11 +72,12 @@ interface CampaignBriefFormProps {
 export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
   const { notify } = useToast();
   const { isRunningWorkflow, startWorkflow } = useWorkflow();
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [formState, setFormState] = useState<BusinessGoalInputPayload>(BLANK_INPUT);
   const [approvedText, setApprovedText] = useState('');
   const [prohibitedText, setProhibitedText] = useState(DEFAULT_PROHIBITED_CLAIMS.join('\n'));
   const [customNotes, setCustomNotes] = useState('');
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [brandRulesOpen, setBrandRulesOpen] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [savedCampaignId, setSavedCampaignId] = useState<string | null>(null);
   const [persistenceStatus, setPersistenceStatus] = useState<
@@ -110,7 +124,7 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
           );
           setCustomNotes(latest.custom_brand_notes);
           setPersistenceStatus('saved');
-          setPersistenceMessage(`Loaded saved brief (${latest.business_name})`);
+          setPersistenceMessage(`Loaded (${latest.business_name})`);
           onBriefSaved?.(latest);
         } else if (!controller.signal.aborted) {
           setPersistenceStatus('idle');
@@ -139,6 +153,7 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
 
   const handleReset = () => {
     setSavedCampaignId(null);
+    setStep(1);
     setFormState(BLANK_INPUT);
     setApprovedText('');
     setProhibitedText(DEFAULT_PROHIBITED_CLAIMS.join('\n'));
@@ -146,7 +161,28 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
     setValidationError(null);
     setLastCreated(null);
     setPersistenceStatus('idle');
-    setPersistenceMessage('Ready for a new Campaign Brief');
+    setPersistenceMessage('New brief');
+  };
+
+  const validateStep = (targetStep: 1 | 2 | 3): boolean => {
+    setValidationError(null);
+    if (targetStep === 1) {
+      if (
+        !formState.business_name.trim() ||
+        !formState.location.trim() ||
+        !formState.product_or_offer.trim()
+      ) {
+        setValidationError('Please enter Business name, Location, and Product or offer.');
+        return false;
+      }
+    }
+    if (targetStep === 2) {
+      if (!formState.target_audience.trim() || !formState.campaign_goal.trim()) {
+        setValidationError('Please enter Target audience and Campaign goal.');
+        return false;
+      }
+    }
+    return true;
   };
 
   const buildValidatedInput = (): BusinessGoalInputPayload | null => {
@@ -164,6 +200,7 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
       approved_claims: parseListInput(approvedText),
       prohibited_claims: parseListInput(prohibitedText),
       custom_brand_notes: customNotes.trim(),
+      human_approval_decision: 'PENDING',
     };
 
     if (
@@ -198,7 +235,7 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
     autoAnalyze: boolean,
   ): Promise<CampaignBriefResponse | null> => {
     setPersistenceStatus('saving');
-    setPersistenceMessage(autoAnalyze ? 'Saving & analyzing brief...' : 'Saving draft...');
+    setPersistenceMessage(autoAnalyze ? 'Saving & analyzing...' : 'Saving draft...');
     try {
       const payload = {
         business_name: cleaned.business_name,
@@ -246,7 +283,7 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
     if (saved) {
       notify({
         title: 'Campaign Brief saved',
-        description: `${saved.business_name} persisted to SQLite.`,
+        description: `${saved.business_name} saved to SQLite.`,
         variant: 'success',
       });
     }
@@ -271,7 +308,7 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
         guard: guardLabel,
       });
       notify({
-        title: `Workflow ready for ${created.business_name}`,
+        title: `Campaign ready for review: ${created.business_name}`,
         description: `Status: ${statusLabel} · Brand Guard: ${guardLabel}`,
         variant:
           created.workflow_status === 'COMPLETED'
@@ -289,10 +326,7 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle>Campaign Brief</CardTitle>
-            <CardDescription>
-              Describe your business, audience, objective, and budget assumptions to generate a
-              structured marketing plan and simulation.
-            </CardDescription>
+            <CardDescription>Step {step} of 3 · Fill in your campaign details</CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {persistenceStatus !== 'idle' && (
@@ -306,7 +340,7 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
                 }
               >
                 {persistenceStatus === 'loading'
-                  ? 'Loading brief...'
+                  ? 'Loading...'
                   : persistenceStatus === 'saving'
                     ? 'Saving...'
                     : (persistenceMessage ?? 'Saved')}
@@ -322,6 +356,37 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
               New Brief
             </Button>
           </div>
+        </div>
+
+        {/* 3-Step Indicator */}
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {BRIEF_STEPS.map((item) => {
+            const isActive = step === item.id;
+            const isCompleted = step > item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (item.id < step || validateStep(step)) {
+                    setStep(item.id);
+                  }
+                }}
+                className={`flex items-center gap-2 rounded-[5px] border px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
+                  isActive
+                    ? 'border-cobalt bg-cobalt/10 text-text-primary'
+                    : isCompleted
+                      ? 'border-emerald/40 bg-[var(--mm-sage-soft)] text-[var(--mm-sage-text)]'
+                      : 'border-deep-blue bg-surface-elevated/50 text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current font-mono text-[11px]">
+                  {item.id}
+                </span>
+                <span className="truncate">{item.title}</span>
+              </button>
+            );
+          })}
         </div>
       </CardHeader>
 
@@ -349,227 +414,231 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
                 to="/workflow"
                 className="inline-flex items-center gap-1 font-semibold text-text-primary hover:underline"
               >
-                Open Strategy Workflow
+                Review &amp; Approve
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
           )}
 
-          <div className="grid min-w-0 gap-4 md:grid-cols-2">
-            <Input
-              label="Business name"
-              placeholder="e.g., Horizon Coffee Roasters"
-              required
-              value={formState.business_name}
-              onChange={(e) => updateField('business_name', e.target.value)}
-            />
-            <Input
-              label="Industry"
-              placeholder="e.g., Retail, SaaS, Education, Healthcare"
-              value={formState.industry}
-              onChange={(e) => updateField('industry', e.target.value)}
-            />
-            <Input
-              label="Location / Market"
-              placeholder="e.g., Bengaluru, Karnataka"
-              required
-              value={formState.location}
-              onChange={(e) => updateField('location', e.target.value)}
-            />
-            <Input
-              label="Product or offer"
-              placeholder="e.g., Core product, service, or campaign offer"
-              required
-              value={formState.product_or_offer}
-              onChange={(e) => updateField('product_or_offer', e.target.value)}
-            />
-            <div className="md:col-span-2">
+          {/* STEP 1: BUSINESS */}
+          {step === 1 && (
+            <div className="grid min-w-0 gap-4 md:grid-cols-2">
               <Input
-                label="Target audience"
-                placeholder="e.g., Remote founders and design teams aged 25–42"
+                label="Business name"
+                placeholder="e.g., Horizon Coffee Roasters"
                 required
-                value={formState.target_audience}
-                onChange={(e) => updateField('target_audience', e.target.value)}
+                value={formState.business_name}
+                onChange={(e) => updateField('business_name', e.target.value)}
+              />
+              <Input
+                label="Industry"
+                placeholder="e.g., Retail, SaaS, Education, Healthcare"
+                value={formState.industry}
+                onChange={(e) => updateField('industry', e.target.value)}
+              />
+              <Input
+                label="Location / Market"
+                placeholder="e.g., Bengaluru, Karnataka"
+                required
+                value={formState.location}
+                onChange={(e) => updateField('location', e.target.value)}
+              />
+              <Input
+                label="Product or offer"
+                placeholder="e.g., Core product, service, or campaign offer"
+                required
+                value={formState.product_or_offer}
+                onChange={(e) => updateField('product_or_offer', e.target.value)}
               />
             </div>
-          </div>
+          )}
 
-          <div className="grid min-w-0 gap-4 md:grid-cols-2">
-            <Input
-              label="Campaign goal"
-              placeholder="e.g., Generate 100 qualified leads within 30 days"
-              required
-              value={formState.campaign_goal}
-              onChange={(e) => updateField('campaign_goal', e.target.value)}
-            />
-            <Select
-              label="Review & approval mode"
-              value={formState.human_approval_decision}
-              onChange={(e) =>
-                updateField('human_approval_decision', e.target.value as ApprovalDecision)
-              }
-              options={[
-                { value: 'PENDING', label: 'Pause for review before simulation (Recommended)' },
-                {
-                  value: 'REVISION_REQUESTED',
-                  label: 'Hold draft for team revision',
-                },
-                { value: 'REJECTED', label: 'Block simulation execution' },
-              ]}
-            />
-          </div>
-
-          <div className="grid min-w-0 gap-4 sm:grid-cols-3">
-            <Input
-              label="Proposed budget (₹)"
-              type="number"
-              min={MIN_CAMPAIGN_BUDGET}
-              max={MAX_CAMPAIGN_BUDGET}
-              step="any"
-              placeholder="e.g., 12000"
-              monospace
-              required
-              value={formState.total_budget || ''}
-              onChange={(e) =>
-                updateField('total_budget', Math.max(0, Number(e.target.value) || 0))
-              }
-            />
-            <Input
-              label="Campaign duration (days)"
-              type="number"
-              min={1}
-              max={365}
-              monospace
-              required
-              value={formState.campaign_duration_days}
-              onChange={(e) =>
-                updateField('campaign_duration_days', Math.max(1, Number(e.target.value) || 1))
-              }
-            />
-            <Input
-              label="Target conversions"
-              type="number"
-              min={1}
-              monospace
-              required
-              value={formState.target_registrations}
-              onChange={(e) =>
-                updateField('target_registrations', Math.max(1, Number(e.target.value) || 1))
-              }
-            />
-          </div>
-
-          {/* Expandable Brand Guidelines & Conversion Definitions */}
-          <div className="rounded-[5px] border border-deep-blue bg-canvas/50">
-            <button
-              type="button"
-              onClick={() => setAdvancedOpen((prev) => !prev)}
-              aria-expanded={advancedOpen}
-              className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-medium text-text-secondary transition-colors hover:text-text-primary cursor-pointer"
-            >
-              <span>Brand guidelines &amp; conversion definitions (optional)</span>
-              <ChevronDown
-                className={`h-4 w-4 transition-transform duration-150 ${advancedOpen ? 'rotate-180' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
-            {advancedOpen && (
-              <div className="grid gap-4 border-t border-deep-blue p-4 md:grid-cols-2">
+          {/* STEP 2: AUDIENCE & GOAL */}
+          {step === 2 && (
+            <div className="grid min-w-0 gap-4 md:grid-cols-2">
+              <div className="md:col-span-2">
                 <Input
-                  label="Brand tone"
-                  placeholder="e.g., Clear, confident, warm"
-                  value={formState.brand_tone}
-                  onChange={(e) => updateField('brand_tone', e.target.value)}
+                  label="Target audience"
+                  placeholder="e.g., Remote founders and design teams aged 25–42"
+                  required
+                  value={formState.target_audience}
+                  onChange={(e) => updateField('target_audience', e.target.value)}
                 />
-                <Input
-                  label="Primary conversion action"
-                  placeholder="e.g., Completed sign-up or demo booking"
-                  value={formState.primary_conversion}
-                  onChange={(e) => updateField('primary_conversion', e.target.value)}
-                />
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="brief-approved-claims"
-                    className="text-xs font-medium text-text-secondary"
-                  >
-                    Approved claims (one per line or comma-separated)
-                  </label>
-                  <textarea
-                    id="brief-approved-claims"
-                    rows={3}
-                    value={approvedText}
-                    onChange={(e) => setApprovedText(e.target.value)}
-                    placeholder="Add verified facts or claims Brand Guard should allow..."
-                    className="w-full rounded-[4px] border border-[var(--mm-border-strong)] bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20"
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="brief-prohibited-claims"
-                    className="text-xs font-medium text-text-secondary"
-                  >
-                    Prohibited claims (one per line)
-                  </label>
-                  <textarea
-                    id="brief-prohibited-claims"
-                    rows={3}
-                    value={prohibitedText}
-                    onChange={(e) => setProhibitedText(e.target.value)}
-                    className="w-full rounded-[4px] border border-[var(--mm-border-strong)] bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20"
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5 md:col-span-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label
-                      htmlFor="brief-custom-notes"
-                      className="text-xs font-medium text-text-secondary"
-                    >
-                      Custom brand guide or verified competitor notes (optional)
-                    </label>
-                    <label className="cursor-pointer text-[11px] font-medium text-cobalt hover:underline">
-                      Load .txt / .md file
-                      <input
-                        type="file"
-                        accept=".txt,.md,text/plain,text/markdown"
-                        className="sr-only"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          void file
-                            .text()
-                            .then((content) => setCustomNotes(content.slice(0, 4000)));
-                        }}
-                      />
-                    </label>
-                  </div>
-                  <textarea
-                    id="brief-custom-notes"
-                    rows={3}
-                    value={customNotes}
-                    onChange={(e) => setCustomNotes(e.target.value)}
-                    placeholder="Paste brand voice rules, verified product facts, or competitor observations for this business..."
-                    className="w-full rounded-[4px] border border-[var(--mm-border-strong)] bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20"
-                  />
-                </div>
               </div>
-            )}
-          </div>
+              <Input
+                label="Campaign goal"
+                placeholder="e.g., Generate 100 qualified leads within 30 days"
+                required
+                value={formState.campaign_goal}
+                onChange={(e) => updateField('campaign_goal', e.target.value)}
+              />
+              <Input
+                label="Target conversions"
+                type="number"
+                min={1}
+                monospace
+                required
+                value={formState.target_registrations}
+                onChange={(e) =>
+                  updateField('target_registrations', Math.max(1, Number(e.target.value) || 1))
+                }
+              />
+            </div>
+          )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <p className="text-xs text-text-secondary">
-              Simulation only. No live ads are published, no real money is spent, and no external
-              emails are sent.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
+          {/* STEP 3: BUDGET & BRAND RULES */}
+          {step === 3 && (
+            <div className="flex flex-col gap-4">
+              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                <Input
+                  label="Proposed budget (₹)"
+                  type="number"
+                  min={MIN_CAMPAIGN_BUDGET}
+                  max={MAX_CAMPAIGN_BUDGET}
+                  step="any"
+                  placeholder="e.g., 12000"
+                  monospace
+                  required
+                  value={formState.total_budget || ''}
+                  onChange={(e) =>
+                    updateField('total_budget', Math.max(0, Number(e.target.value) || 0))
+                  }
+                />
+                <Input
+                  label="Campaign duration (days)"
+                  type="number"
+                  min={1}
+                  max={365}
+                  monospace
+                  required
+                  value={formState.campaign_duration_days}
+                  onChange={(e) =>
+                    updateField('campaign_duration_days', Math.max(1, Number(e.target.value) || 1))
+                  }
+                />
+              </div>
+
+              <div className="rounded-[5px] border border-deep-blue bg-canvas/50">
+                <button
+                  type="button"
+                  onClick={() => setBrandRulesOpen((prev) => !prev)}
+                  aria-expanded={brandRulesOpen}
+                  className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-medium text-text-secondary transition-colors hover:text-text-primary cursor-pointer"
+                >
+                  <span>Optional brand tone, claims &amp; notes</span>
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform duration-150 ${brandRulesOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {brandRulesOpen && (
+                  <div className="grid gap-4 border-t border-deep-blue p-4 md:grid-cols-2">
+                    <Input
+                      label="Brand tone"
+                      placeholder="e.g., Clear, confident, warm"
+                      value={formState.brand_tone}
+                      onChange={(e) => updateField('brand_tone', e.target.value)}
+                    />
+                    <Input
+                      label="Primary conversion action"
+                      placeholder="e.g., Completed sign-up or demo booking"
+                      value={formState.primary_conversion}
+                      onChange={(e) => updateField('primary_conversion', e.target.value)}
+                    />
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        htmlFor="brief-approved-claims"
+                        className="text-xs font-medium text-text-secondary"
+                      >
+                        Approved claims (one per line)
+                      </label>
+                      <textarea
+                        id="brief-approved-claims"
+                        rows={3}
+                        value={approvedText}
+                        onChange={(e) => setApprovedText(e.target.value)}
+                        placeholder="Add verified facts Brand Guard should allow..."
+                        className="w-full rounded-[4px] border border-[var(--mm-border-strong)] bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        htmlFor="brief-prohibited-claims"
+                        className="text-xs font-medium text-text-secondary"
+                      >
+                        Prohibited claims (one per line)
+                      </label>
+                      <textarea
+                        id="brief-prohibited-claims"
+                        rows={3}
+                        value={prohibitedText}
+                        onChange={(e) => setProhibitedText(e.target.value)}
+                        className="w-full rounded-[4px] border border-[var(--mm-border-strong)] bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5 md:col-span-2">
+                      <label
+                        htmlFor="brief-custom-notes"
+                        className="text-xs font-medium text-text-secondary"
+                      >
+                        Custom brand guide or notes (optional)
+                      </label>
+                      <textarea
+                        id="brief-custom-notes"
+                        rows={2}
+                        value={customNotes}
+                        onChange={(e) => setCustomNotes(e.target.value)}
+                        placeholder="Brand voice rules or verified product facts..."
+                        className="w-full rounded-[4px] border border-[var(--mm-border-strong)] bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Step Footer Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-deep-blue pt-4">
+            <div className="flex items-center gap-2">
+              {step > 1 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+                  onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
+                >
+                  Back
+                </Button>
+              )}
               <Button
                 type="button"
-                variant="secondary"
+                variant="ghost"
+                size="sm"
                 isLoading={persistenceStatus === 'saving'}
-                leftIcon={<Save className="h-4 w-4" />}
+                leftIcon={<Save className="h-3.5 w-3.5" />}
                 onClick={() => void handleSaveDraft()}
               >
                 Save Draft
               </Button>
+            </div>
+
+            {step < 3 ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  if (validateStep(step)) {
+                    setStep((s) => (s === 1 ? 2 : 3));
+                  }
+                }}
+              >
+                Next
+              </Button>
+            ) : (
               <Button
                 type="submit"
                 variant="primary"
@@ -578,7 +647,7 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
               >
                 Generate Marketing Plan
               </Button>
-            </div>
+            )}
           </div>
         </form>
       </CardContent>

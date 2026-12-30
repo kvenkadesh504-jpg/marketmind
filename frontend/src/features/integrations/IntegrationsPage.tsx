@@ -107,7 +107,7 @@ export function IntegrationsPage() {
               >
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-[5px] border border-[#202124] bg-[#202124] text-[#D98B68]">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-[5px] border border-deep-blue bg-surface-elevated text-lilac">
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </div>
                     <StatusIndicator status={item.status} label={item.label} />

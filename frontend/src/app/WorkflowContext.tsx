@@ -10,6 +10,8 @@ import type {
 } from '@/types';
 import { WorkflowContext } from './useWorkflow';
 
+const ACTIVE_RUN_STORAGE_KEY = 'marketmind-active-run-id';
+
 function formatError(err: unknown): string {
   if (err instanceof ApiError) {
     return err.detail;
@@ -65,11 +67,14 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
         setDefaultProfile(profileRes);
         setRuns(runsRes.runs);
 
-        if (runsRes.runs[0]) {
-          const latest = await marketmindApi.getWorkflowRun(
-            runsRes.runs[0].run_id,
-            controller.signal,
-          );
+        const savedRunId =
+          typeof window !== 'undefined'
+            ? window.localStorage.getItem(ACTIVE_RUN_STORAGE_KEY)
+            : null;
+        const preferred =
+          (savedRunId && runsRes.runs.find((r) => r.run_id === savedRunId)) || runsRes.runs[0];
+        if (preferred) {
+          const latest = await marketmindApi.getWorkflowRun(preferred.run_id, controller.signal);
           setActiveRun(latest);
         }
       } catch (err) {
@@ -94,6 +99,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
       try {
         const created = await marketmindApi.runWorkflow(payload);
         setActiveRun(created);
+        window.localStorage.setItem(ACTIVE_RUN_STORAGE_KEY, created.run_id);
         const list = await marketmindApi.listWorkflowRuns(25);
         setRuns(list.runs);
         return created;
@@ -112,6 +118,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
     try {
       const detail = await marketmindApi.getWorkflowRun(runId);
       setActiveRun(detail);
+      window.localStorage.setItem(ACTIVE_RUN_STORAGE_KEY, detail.run_id);
       return detail;
     } catch (err) {
       setApiError(formatError(err));

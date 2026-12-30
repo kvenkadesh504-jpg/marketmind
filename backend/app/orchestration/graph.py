@@ -121,6 +121,19 @@ def _human_approval_node(state: MarketingWorkflowState) -> dict[str, Any]:
             }
 
         if approval == "APPROVED":
+            plan_output = s.get("campaign_plan_output") or {}
+            if plan_output and plan_output.get("status") != "READY":
+                return {
+                    "campaign_status": "PAUSED_PLAN_INVALID",
+                    "workflow_status": "AWAITING_HUMAN_APPROVAL",
+                    "execution_output": {},
+                    "analytics_output": {},
+                    "feedback_to_strategy": "",
+                    "review_reasons": list(plan_output.get("issues") or []),
+                    "review_override_acknowledged": False,
+                    "approval_feedback_note": feedback_note
+                    or "Blocked by Campaign Planning Service: resolve plan validation issues before execution.",
+                }
             is_review_override = brand_guard_status == "REVIEW"
             return {
                 "campaign_status": "READY_FOR_SIMULATION",
@@ -207,11 +220,13 @@ def _feedback_to_strategy_node(state: MarketingWorkflowState) -> dict[str, Any]:
 def _final_report_node(state: MarketingWorkflowState) -> dict[str, Any]:
     def _run(s: MarketingWorkflowState) -> dict[str, Any]:
         brand_guard_status = str((s.get("brand_guard_output") or {}).get("overall_status", "REVIEW"))
+        plan_output = s.get("campaign_plan_output") or {}
+        plan_invalid = bool(plan_output) and plan_output.get("status") != "READY"
         status = (
             "FAILED"
             if s.get("errors")
             else "AWAITING_HUMAN_APPROVAL"
-            if brand_guard_status == "REJECT"
+            if brand_guard_status == "REJECT" or plan_invalid
             else "COMPLETED"
             if s.get("approval_status") == "APPROVED"
             else "AWAITING_HUMAN_APPROVAL"
@@ -244,12 +259,19 @@ def build_marketing_graph():
     builder.add_node("final_report", _final_report_node)
 
     builder.add_edge(START, "market_research")
-    builder.add_edge("market_research", "customer_intelligence")
-    builder.add_edge("customer_intelligence", "marketing_strategy")
-    builder.add_edge("marketing_strategy", "creative_content")
-    builder.add_edge("creative_content", "campaign_planning")
-    builder.add_edge("campaign_planning", "brand_guard")
-    builder.add_edge("brand_guard", "human_approval")
+    for src, nxt in (
+        ("market_research", "customer_intelligence"),
+        ("customer_intelligence", "marketing_strategy"),
+        ("marketing_strategy", "creative_content"),
+        ("creative_content", "campaign_planning"),
+        ("campaign_planning", "brand_guard"),
+        ("brand_guard", "human_approval"),
+    ):
+        builder.add_conditional_edges(
+            src,
+            lambda s, _nxt=nxt: "final_report" if s.get("errors") else _nxt,
+            {"final_report": "final_report", nxt: nxt},
+        )
 
     builder.add_conditional_edges(
         "human_approval",
@@ -260,8 +282,16 @@ def build_marketing_graph():
         },
     )
 
-    builder.add_edge("campaign_execution", "analytics_optimization")
-    builder.add_edge("analytics_optimization", "feedback_to_strategy")
+    builder.add_conditional_edges(
+        "campaign_execution",
+        lambda s: "final_report" if s.get("errors") else "analytics_optimization",
+        {"final_report": "final_report", "analytics_optimization": "analytics_optimization"},
+    )
+    builder.add_conditional_edges(
+        "analytics_optimization",
+        lambda s: "final_report" if s.get("errors") else "feedback_to_strategy",
+        {"final_report": "final_report", "feedback_to_strategy": "feedback_to_strategy"},
+    )
     builder.add_edge("feedback_to_strategy", "final_report")
     builder.add_edge("final_report", END)
 
@@ -287,8 +317,16 @@ def build_approval_resume_graph():
             "final_report": "final_report",
         },
     )
-    builder.add_edge("campaign_execution", "analytics_optimization")
-    builder.add_edge("analytics_optimization", "feedback_to_strategy")
+    builder.add_conditional_edges(
+        "campaign_execution",
+        lambda s: "final_report" if s.get("errors") else "analytics_optimization",
+        {"final_report": "final_report", "analytics_optimization": "analytics_optimization"},
+    )
+    builder.add_conditional_edges(
+        "analytics_optimization",
+        lambda s: "final_report" if s.get("errors") else "feedback_to_strategy",
+        {"final_report": "final_report", "feedback_to_strategy": "feedback_to_strategy"},
+    )
     builder.add_edge("feedback_to_strategy", "final_report")
     builder.add_edge("final_report", END)
 
@@ -306,9 +344,16 @@ def build_revision_rerun_graph():
     builder.add_node("final_report", _final_report_node)
 
     builder.add_edge(START, "creative_content")
-    builder.add_edge("creative_content", "campaign_planning")
-    builder.add_edge("campaign_planning", "brand_guard")
-    builder.add_edge("brand_guard", "human_approval")
+    for src, nxt in (
+        ("creative_content", "campaign_planning"),
+        ("campaign_planning", "brand_guard"),
+        ("brand_guard", "human_approval"),
+    ):
+        builder.add_conditional_edges(
+            src,
+            lambda s, _nxt=nxt: "final_report" if s.get("errors") else _nxt,
+            {"final_report": "final_report", nxt: nxt},
+        )
     builder.add_edge("human_approval", "final_report")
     builder.add_edge("final_report", END)
 
@@ -350,14 +395,30 @@ def resume_workflow_after_approval(
     existing_state = dict(record["state"])
     previous_status = str(existing_state.get("approval_status", "PENDING"))
 
-    # Prevent duplicate simulated execution when an already-completed run is approved again.
+    # Prevent duplicate simulated execution only when the run is already COMPLETED.
     if (
         decision == "APPROVED"
+        and existing_state.get("workflow_status") == "COMPLETED"
         and existing_state.get("campaign_status") == "SIMULATED_COMPLETED"
         and previous_status == "APPROVED"
         and existing_state.get("execution_output")
     ):
         return existing_state
+
+    # Allow recovery after an interruption or node failure by clearing stale errors.
+    if existing_state.get("errors"):
+        existing_state["errors"] = []
+        trace = list(existing_state.get("execution_trace") or [])
+        ts = trace[-1]["timestamp"] if trace else ""
+        trace.append(
+            {
+                "stage": "Workflow Recovery Initiated",
+                "status": "COMPLETED",
+                "timestamp": ts,
+                "detail": f"Recovering failed/interrupted run with decision={decision}.",
+            }
+        )
+        existing_state["execution_trace"] = trace
 
     # Permanent rejection lock: once REJECTED, a campaign cannot be approved or resumed.
     if previous_status == "REJECTED" and decision != "REJECTED":

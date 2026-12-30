@@ -53,6 +53,7 @@ export interface ActualPerformanceEntryPayload {
   channel: string;
   ad_variant: string;
   impressions: number;
+  people_reached?: number | null;
   clicks: number;
   landing_page_visitors: number;
   leads: number;
@@ -173,6 +174,7 @@ export interface ApiSimulatedChannelRow {
   ad_variant: string;
   date: string;
   impressions: number;
+  people_reached?: number | null;
   clicks: number;
   landing_page_visitors: number;
   leads: number;
@@ -318,6 +320,7 @@ export interface WorkflowRunDetailResponse {
   campaign_plan_output?: ApiCampaignPlanOutput;
   brand_guard_output: ApiBrandGuardOutput;
   execution_output: ApiCampaignExecutionOutput;
+  actual_rows?: ApiSimulatedChannelRow[];
   analytics_output: ApiAnalyticsOutput;
   feedback_to_strategy: string;
   final_report: Partial<ApiFinalMarketingReport>;
@@ -327,6 +330,18 @@ export interface WorkflowRunDetailResponse {
 export interface ApprovalActionRequest {
   decision: ApprovalDecision;
   feedback_note?: string;
+}
+
+export interface CampaignReachOverview {
+  target_audience_label: string;
+  target_audience_size: number;
+  people_reached: number | null;
+  target_reach_pct: number | null;
+  remaining_target_audience: number | null;
+  reach_available: boolean;
+  data_status: 'SIMULATED' | 'REAL';
+  data_label: string;
+  status_message: string;
 }
 
 export interface WorkflowAnalyticsResponse {
@@ -340,6 +355,7 @@ export interface WorkflowAnalyticsResponse {
   ab_test_assessment: string;
   optimization_recommendations: string[];
   feedback_to_strategy: string;
+  reach_overview?: CampaignReachOverview | null;
 }
 
 export interface ReachOptimizationInputPayload {

@@ -30,7 +30,17 @@ import {
   Skeleton,
 } from '@/components/ui';
 import { marketmindApi } from '@/services/api';
-import type { ReachOptimizationResponse } from '@/types';
+import type {
+  ApiSimulatedChannelRow,
+  ReachOptimizationResponse,
+  WorkflowAnalyticsResponse,
+  WorkflowRunDetailResponse,
+} from '@/types/api';
+
+interface ReachDiagnosticPanelProps {
+  activeRun?: WorkflowRunDetailResponse | null;
+  analytics?: WorkflowAnalyticsResponse | null;
+}
 
 const STATUS_BADGE: Record<
   'ON_TRACK' | 'WARNING' | 'CRITICAL',
@@ -41,13 +51,17 @@ const STATUS_BADGE: Record<
   CRITICAL: { variant: 'danger', label: 'Critical Gap' },
 };
 
-export function ReachDiagnosticPanel() {
+export function ReachDiagnosticPanel({ activeRun, analytics }: ReachDiagnosticPanelProps) {
   const [data, setData] = useState<ReachOptimizationResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Editable metric inputs initialized to Hari T-Shirt Store demo values
+  const reachOverview = analytics?.reach_overview ?? null;
+  const campaignBudget = activeRun?.total_budget ?? 10000;
+  const campaignTargetEnquiries = activeRun?.target_registrations ?? 200;
+
+  // Editable metric inputs synchronized to selected campaign (or demo when no campaign selected)
   const [audienceReached, setAudienceReached] = useState('7000');
   const [targetAudienceSize, setTargetAudienceSize] = useState('20000');
   const [impressions, setImpressions] = useState('10000');
@@ -57,7 +71,100 @@ export function ReachDiagnosticPanel() {
 
   useEffect(() => {
     const controller = new AbortController();
-    async function loadDemo() {
+
+    async function loadForCampaign() {
+      if (activeRun && analytics) {
+        if (!reachOverview?.reach_available || reachOverview.people_reached === null) {
+          setData(null);
+          setError(null);
+          setIsLoading(false);
+          return;
+        }
+
+        const sourceRows: ApiSimulatedChannelRow[] =
+          analytics.data_status === 'REAL'
+            ? (activeRun.actual_rows ?? [])
+            : (activeRun.execution_output?.simulated_rows ?? []);
+
+        const totalImpressions = sourceRows.reduce(
+          (sum: number, r: ApiSimulatedChannelRow) => sum + Number(r.impressions ?? 0),
+          0,
+        );
+        const totalClicks = sourceRows.reduce(
+          (sum: number, r: ApiSimulatedChannelRow) => sum + Number(r.clicks ?? 0),
+          0,
+        );
+        const totalEnquiries = sourceRows.reduce(
+          (sum: number, r: ApiSimulatedChannelRow) => sum + Number(r.registrations ?? 0),
+          0,
+        );
+        const totalSpend = sourceRows.reduce(
+          (sum: number, r: ApiSimulatedChannelRow) => sum + Number(r.spend ?? 0),
+          0,
+        );
+
+        if (totalImpressions <= 0) {
+          setData(null);
+          setError(null);
+          setIsLoading(false);
+          return;
+        }
+
+        const safeTarget = Math.max(1, reachOverview.target_audience_size);
+        const safeReached = Math.min(reachOverview.people_reached, totalImpressions, safeTarget);
+        const safeClicks = Math.min(totalClicks, totalImpressions);
+        const safeSpend = Math.min(Number(totalSpend.toFixed(2)), activeRun.total_budget);
+
+        setAudienceReached(String(safeReached));
+        setTargetAudienceSize(String(safeTarget));
+        setImpressions(String(totalImpressions));
+        setClicks(String(safeClicks));
+        setCustomerEnquiries(String(totalEnquiries));
+        setBudgetSpent(String(safeSpend));
+
+        setIsLoading(true);
+        setError(null);
+        try {
+          const res = await marketmindApi.analyzeAndOptimizeReach({
+            business_name: activeRun.business_name,
+            industry: 'Campaign Analytics',
+            location: activeRun.location,
+            products: activeRun.campaign_goal,
+            target_audience: reachOverview.target_audience_label,
+            campaign_goal: activeRun.campaign_goal,
+            campaign_duration_days: activeRun.campaign_duration_days,
+            total_budget: activeRun.total_budget,
+            budget_spent: safeSpend,
+            target_audience_size: safeTarget,
+            audience_reached: safeReached,
+            impressions: totalImpressions,
+            target_impressions: Math.max(totalImpressions, safeTarget),
+            clicks: safeClicks,
+            target_clicks: Math.max(1, Math.round(activeRun.target_registrations * 5)),
+            customer_enquiries: totalEnquiries,
+            target_enquiries: activeRun.target_registrations,
+          });
+          if (!controller.signal.aborted) {
+            setData(res);
+          }
+        } catch (err) {
+          if (!controller.signal.aborted) {
+            setError(
+              err instanceof Error ? err.message : 'Failed to analyze campaign reach metrics.',
+            );
+          }
+        } finally {
+          if (!controller.signal.aborted) {
+            setIsLoading(false);
+          }
+        }
+        return;
+      }
+
+      if (activeRun && !analytics) {
+        return;
+      }
+
       setIsLoading(true);
       setError(null);
       try {
@@ -75,9 +182,10 @@ export function ReachDiagnosticPanel() {
         }
       }
     }
-    void loadDemo();
+
+    void loadForCampaign();
     return () => controller.abort();
-  }, []);
+  }, [activeRun, analytics, reachOverview]);
 
   const handleAnalyze = async (e: FormEvent) => {
     e.preventDefault();
@@ -120,22 +228,29 @@ export function ReachDiagnosticPanel() {
       setError('Unique Audience Reached cannot exceed Target Audience Size.');
       return;
     }
-    if (spent > 10000) {
-      setError('Budget Spent cannot exceed the ₹10,000 campaign budget.');
+    if (spent > campaignBudget) {
+      setError(
+        `Budget Spent cannot exceed the ₹${campaignBudget.toLocaleString('en-IN')} campaign budget.`,
+      );
       return;
     }
 
     setIsSubmitting(true);
     try {
       const updated = await marketmindApi.analyzeAndOptimizeReach({
-        total_budget: 10000,
+        business_name: activeRun?.business_name,
+        location: activeRun?.location,
+        target_audience: reachOverview?.target_audience_label,
+        campaign_goal: activeRun?.campaign_goal,
+        campaign_duration_days: activeRun?.campaign_duration_days,
+        total_budget: campaignBudget,
         budget_spent: spent,
         target_audience_size: audienceSize,
         audience_reached: reached,
         impressions: imp,
         clicks: clk,
         customer_enquiries: enq,
-        target_enquiries: 200,
+        target_enquiries: campaignTargetEnquiries,
       });
       setData(updated);
     } catch (err) {
@@ -147,6 +262,21 @@ export function ReachDiagnosticPanel() {
 
   if (isLoading) {
     return <Skeleton className="h-72" />;
+  }
+
+  if (activeRun && !data && !error) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Audience Reach Diagnostic — {activeRun.business_name}</CardTitle>
+          <CardDescription>
+            Reach data unavailable for {activeRun.business_name} in{' '}
+            {analytics?.data_label ?? 'current'} view. Approve simulation or record verified People
+            Reached above to run reach diagnostics.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
   }
 
   if (!data && error) {
@@ -186,14 +316,28 @@ export function ReachDiagnosticPanel() {
 
   return (
     <section className="flex flex-col gap-5" aria-label="Low Target Audience Reach Analytics">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-amber/50 bg-[var(--mm-amber-soft)] px-4 py-3 text-xs font-semibold text-[var(--mm-amber-text)]">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-[6px] border px-4 py-3 text-xs font-semibold ${
+          analytics?.data_status === 'REAL'
+            ? 'border-emerald/50 bg-[var(--mm-emerald-soft)] text-emerald'
+            : 'border-amber/50 bg-[var(--mm-amber-soft)] text-[var(--mm-amber-text)]'
+        }`}
+      >
         <div className="flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{data.data_label}</span>
+          {analytics?.data_status === 'REAL' ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          )}
+          <span>
+            {analytics?.data_status === 'REAL'
+              ? 'VERIFIED ACTUAL CAMPAIGN DATA – COMPUTED FROM RECORDED METRICS'
+              : data.data_label}
+          </span>
         </div>
-        <Badge variant="warning">
-          {String(profile.business_name ?? 'Hari T-Shirt Store')} ·{' '}
-          {String(profile.location ?? 'Coimbatore, Tamil Nadu')}
+        <Badge variant={analytics?.data_status === 'REAL' ? 'emerald' : 'warning'}>
+          {String(profile.business_name ?? activeRun?.business_name ?? 'Campaign')} ·{' '}
+          {String(profile.location ?? activeRun?.location ?? '')}
         </Badge>
       </div>
 

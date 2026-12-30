@@ -1,9 +1,6 @@
 import {
-  BarChart3,
-  Briefcase,
   ChevronDown,
   FileText,
-  GitBranch,
   Layers,
   LayoutDashboard,
   Megaphone,
@@ -12,11 +9,14 @@ import {
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  PlusCircle,
+  Settings,
   Sun,
   X,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
+import { THEME_OPTIONS, type ThemeMode } from '@/app/themeContextDef';
 import { useTheme } from '@/app/useTheme';
 import { useWorkflow } from '@/app/useWorkflow';
 import { Button } from '@/components/ui';
@@ -30,36 +30,44 @@ interface NavItem {
 }
 
 const PRIMARY_NAV_ITEMS: ReadonlyArray<NavItem> = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard },
-  { to: '/workspace', label: 'Workspace', icon: Briefcase },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   {
-    to: '/workflow',
-    label: 'Strategy Workflow',
-    icon: GitBranch,
-    secondaryPaths: ['/agents'],
+    to: '/new-campaign',
+    label: 'New Campaign',
+    icon: PlusCircle,
+    secondaryPaths: ['/workspace'],
   },
-  { to: '/campaigns', label: 'Campaigns', icon: Megaphone },
-  { to: '/content', label: 'Content Studio', icon: Palette },
   {
-    to: '/analytics',
-    label: 'Performance',
-    icon: BarChart3,
-    secondaryPaths: ['/optimization'],
+    to: '/campaigns',
+    label: 'Campaigns',
+    icon: Megaphone,
+    secondaryPaths: ['/workflow', '/agents', '/content', '/analytics', '/optimization'],
   },
   { to: '/reports', label: 'Reports', icon: FileText },
+  {
+    to: '/settings',
+    label: 'Settings',
+    icon: Settings,
+    secondaryPaths: ['/integrations'],
+  },
 ];
 
 const SECONDARY_ROUTE_LABELS: ReadonlyArray<{ prefix: string; label: string }> = [
-  { prefix: '/agents', label: 'Agent Details' },
-  { prefix: '/optimization', label: 'Optimization' },
-  { prefix: '/integrations', label: 'Integrations' },
+  { prefix: '/workspace', label: 'New Campaign' },
+  { prefix: '/workflow', label: 'Campaigns' },
+  { prefix: '/agents', label: 'Campaigns' },
+  { prefix: '/content', label: 'Campaigns' },
+  { prefix: '/analytics', label: 'Campaigns' },
+  { prefix: '/optimization', label: 'Campaigns' },
+  { prefix: '/integrations', label: 'Settings' },
 ];
 
 const SIDEBAR_STORAGE_KEY = 'marketmind-sidebar-collapsed';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, setTheme } = useTheme();
+  const isDarkTheme = THEME_OPTIONS.find((opt) => opt.id === theme)?.isDark ?? false;
   const { activeRun, apiError, clearError } = useWorkflow();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -73,7 +81,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     PRIMARY_NAV_ITEMS.find((item) =>
       item.to === '/' ? pathname === '/' : pathname.startsWith(item.to),
     )?.label ??
-    'Overview';
+    'Dashboard';
 
   const renderNavLink = (item: NavItem, isCompact: boolean) => {
     const Icon = item.icon;
@@ -90,7 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className={({ isActive }) => {
           const active = isActive || isSecondaryActive;
           return cn(
-            'group relative flex items-center rounded-[5px] py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D98B68]/60',
+            'group relative flex items-center rounded-[5px] py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lilac/60',
             isCompact ? 'justify-center px-2' : 'gap-3 px-3',
             active
               ? 'bg-[var(--mm-sidebar-active)] text-[var(--mm-sidebar-text)]'
@@ -104,7 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <>
               {active && !isCompact && (
                 <span
-                  className="absolute left-0 top-2 bottom-2 w-[2.5px] rounded-r-full bg-[#B65338]"
+                  className="absolute left-0 top-2 bottom-2 w-[2.5px] rounded-r-full bg-lilac"
                   aria-hidden="true"
                 />
               )}
@@ -112,7 +120,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className={cn(
                   'h-4 w-4 shrink-0 transition-colors duration-150',
                   active
-                    ? 'text-[#D98B68]'
+                    ? 'text-lilac'
                     : 'text-[var(--mm-sidebar-muted)] group-hover:text-[var(--mm-sidebar-secondary)]',
                 )}
                 aria-hidden="true"
@@ -143,7 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border border-[#D98B68]/35 bg-cobalt text-[#F5F0E7]">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border border-lilac/40 bg-cobalt text-[var(--mm-primary-fg)]">
               <Layers className="h-4 w-4" aria-hidden="true" />
             </div>
             {!isCompact && (
@@ -192,7 +200,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {activeRun ? (
                   <>
                     <p>{activeRun.location}</p>
-                    <p className="mt-1 font-mono text-[#D98B68]">
+                    <p className="mt-1 font-mono text-lilac">
                       {formatInrCurrency(activeRun.total_budget)} ·{' '}
                       {activeRun.campaign_duration_days}d
                     </p>
@@ -242,7 +250,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-[#202124]/60"
+            className="fixed inset-0 bg-black/60"
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />
@@ -270,19 +278,37 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-deep-blue bg-surface text-text-secondary transition-colors duration-150 hover:border-lilac hover:bg-surface-elevated hover:text-text-primary cursor-pointer"
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Moon className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 rounded-[4px] border border-deep-blue bg-surface px-2 py-1 text-xs text-text-secondary">
+              <Palette className="h-3.5 w-3.5 text-cobalt" aria-hidden="true" />
+              <select
+                aria-label="Select colour theme"
+                value={theme}
+                onChange={(e) => setTheme(e.target.value as ThemeMode)}
+                className="bg-transparent text-xs font-medium text-text-primary focus:outline-none cursor-pointer"
+              >
+                {THEME_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id} className="bg-surface text-text-primary">
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={`Switch to ${isDarkTheme ? 'light' : 'dark'} mode`}
+              aria-label={`Switch to ${isDarkTheme ? 'light' : 'dark'} mode`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-deep-blue bg-surface text-text-secondary transition-colors duration-150 hover:border-lilac hover:bg-surface-elevated hover:text-text-primary cursor-pointer"
+            >
+              {isDarkTheme ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </header>
 
         <main className="w-full min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
