@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  ACTIVE_CAMPAIGN_BRIEF_STORAGE_KEY,
+  ACTIVE_CAMPAIGN_CHANGED_EVENT,
+  getActiveCampaignId,
+  setActiveCampaignId,
+} from '@/lib';
 import { ApiError, marketmindApi } from '@/services/api';
 import type {
   ApprovalDecision,
@@ -31,6 +37,40 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
   const [isRunningWorkflow, setIsRunningWorkflow] = useState(false);
   const [isSubmittingApproval, setIsSubmittingApproval] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [activeCampaignId, setActiveCampaignState] = useState<string | null>(() =>
+    getActiveCampaignId(),
+  );
+
+  useEffect(() => {
+    const handleCampaignChange = (event: Event) => {
+      const custom = event as CustomEvent<{ campaignId?: string | null }>;
+      const nextId =
+        custom.detail && 'campaignId' in custom.detail
+          ? (custom.detail.campaignId ?? null)
+          : getActiveCampaignId();
+      setActiveCampaignState(nextId);
+      if (!nextId) {
+        setActiveRun(null);
+        window.localStorage.removeItem(ACTIVE_RUN_STORAGE_KEY);
+      }
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === ACTIVE_CAMPAIGN_BRIEF_STORAGE_KEY) {
+        const nextId = getActiveCampaignId();
+        setActiveCampaignState(nextId);
+        if (!nextId) {
+          setActiveRun(null);
+          window.localStorage.removeItem(ACTIVE_RUN_STORAGE_KEY);
+        }
+      }
+    };
+    window.addEventListener(ACTIVE_CAMPAIGN_CHANGED_EVENT, handleCampaignChange);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(ACTIVE_CAMPAIGN_CHANGED_EVENT, handleCampaignChange);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
 
   const refreshHealth = useCallback(async () => {
     try {
@@ -67,15 +107,31 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
         setDefaultProfile(profileRes);
         setRuns(runsRes.runs);
 
-        const savedRunId =
-          typeof window !== 'undefined'
-            ? window.localStorage.getItem(ACTIVE_RUN_STORAGE_KEY)
-            : null;
-        const preferred =
-          (savedRunId && runsRes.runs.find((r) => r.run_id === savedRunId)) || runsRes.runs[0];
-        if (preferred) {
-          const latest = await marketmindApi.getWorkflowRun(preferred.run_id, controller.signal);
-          setActiveRun(latest);
+        const currentCampaignId = getActiveCampaignId();
+        if (currentCampaignId) {
+          const matching = runsRes.runs.find((r) => r.campaign_id === currentCampaignId);
+          if (matching) {
+            const detail = await marketmindApi.getWorkflowRun(matching.run_id, controller.signal);
+            setActiveRun(detail);
+            window.localStorage.setItem(ACTIVE_RUN_STORAGE_KEY, detail.run_id);
+          } else {
+            setActiveRun(null);
+            window.localStorage.removeItem(ACTIVE_RUN_STORAGE_KEY);
+          }
+        } else {
+          const savedRunId =
+            typeof window !== 'undefined'
+              ? window.localStorage.getItem(ACTIVE_RUN_STORAGE_KEY)
+              : null;
+          const preferred = savedRunId
+            ? runsRes.runs.find((r) => r.run_id === savedRunId)
+            : undefined;
+          if (preferred) {
+            const detail = await marketmindApi.getWorkflowRun(preferred.run_id, controller.signal);
+            setActiveRun(detail);
+          } else {
+            setActiveRun(null);
+          }
         }
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -92,6 +148,37 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (isBootstrapping || !activeCampaignId) {
+      return;
+    }
+
+    if (activeRun?.campaign_id === activeCampaignId) {
+      return;
+    }
+
+    const matching = runs.find((r) => r.campaign_id === activeCampaignId);
+    if (!matching) {
+      return;
+    }
+
+    const controller = new AbortController();
+    void marketmindApi
+      .getWorkflowRun(matching.run_id, controller.signal)
+      .then((detail) => {
+        if (!controller.signal.aborted) {
+          setActiveRun(detail);
+          window.localStorage.setItem(ACTIVE_RUN_STORAGE_KEY, detail.run_id);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setActiveRun(null);
+        }
+      });
+    return () => controller.abort();
+  }, [activeCampaignId, activeRun?.campaign_id, isBootstrapping, runs]);
+
   const startWorkflow = useCallback(
     async (payload: BusinessGoalInputPayload): Promise<WorkflowRunDetailResponse | null> => {
       setIsRunningWorkflow(true);
@@ -100,6 +187,9 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
         const created = await marketmindApi.runWorkflow(payload);
         setActiveRun(created);
         window.localStorage.setItem(ACTIVE_RUN_STORAGE_KEY, created.run_id);
+        if (created.campaign_id) {
+          setActiveCampaignId(created.campaign_id);
+        }
         const list = await marketmindApi.listWorkflowRuns(25);
         setRuns(list.runs);
         return created;
@@ -119,6 +209,9 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
       const detail = await marketmindApi.getWorkflowRun(runId);
       setActiveRun(detail);
       window.localStorage.setItem(ACTIVE_RUN_STORAGE_KEY, detail.run_id);
+      if (detail.campaign_id) {
+        setActiveCampaignId(detail.campaign_id);
+      }
       return detail;
     } catch (err) {
       setApiError(formatError(err));
@@ -175,13 +268,19 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
 
   const clearError = useCallback(() => setApiError(null), []);
 
+  const scopedActiveRun = activeCampaignId
+    ? activeRun?.campaign_id === activeCampaignId
+      ? activeRun
+      : null
+    : activeRun;
+
   return (
     <WorkflowContext.Provider
       value={{
         health,
         defaultProfile,
         runs,
-        activeRun,
+        activeRun: scopedActiveRun,
         isBootstrapping,
         isRunningWorkflow,
         isSubmittingApproval,

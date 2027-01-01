@@ -1,48 +1,29 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronDown } from 'lucide-react';
-import { useToast } from '@/app/useToast';
+import { useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import { useWorkflow } from '@/app/useWorkflow';
 import { PageHeader } from '@/components/layout';
 import { Button } from '@/components/ui';
-import { marketmindApi } from '@/services/api';
-import type { CampaignBriefResponse } from '@/types';
+import { clearActiveCampaignId, setActiveCampaignId } from '@/lib';
 import { CampaignBriefForm } from '@/features/dashboard/components/CampaignBriefForm';
-import { BusinessAnalysisDashboard } from './BusinessAnalysisDashboard';
 
 export function WorkspacePage() {
-  const { notify } = useToast();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { activeRun } = useWorkflow();
-  const [savedBrief, setSavedBrief] = useState<CampaignBriefResponse | null>(null);
-  const [isRetryingAnalysis, setIsRetryingAnalysis] = useState(false);
-  const [showAnalysis, setShowAnalysis] = useState(false);
+  const editingCampaignId = searchParams.get('campaignId');
 
-  const handleRetryAnalysis = async (campaignId: string) => {
-    setIsRetryingAnalysis(true);
-    try {
-      const updated = await marketmindApi.retryCampaignBriefAnalysis(campaignId);
-      setSavedBrief(updated);
-      notify({
-        title: 'Business analysis updated',
-        description: updated.analysis?.analysis_note ?? 'Analysis complete.',
-        variant: 'success',
-      });
-    } catch (err) {
-      notify({
-        title: 'Business analysis retry failed',
-        description: err instanceof Error ? err.message : 'Unable to run analysis.',
-        variant: 'error',
-      });
-    } finally {
-      setIsRetryingAnalysis(false);
+  useEffect(() => {
+    if (!editingCampaignId) {
+      clearActiveCampaignId();
     }
-  };
+  }, [editingCampaignId]);
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title="New Campaign"
-        description="Enter your business, audience, and budget in 3 quick steps to generate a campaign plan."
+        description="Enter your business, audience, and budget in 3 quick steps to save your Campaign Brief and run Business Analysis."
         actions={
           activeRun && (
             <Link to="/workflow">
@@ -54,38 +35,22 @@ export function WorkspacePage() {
         }
       />
 
-      <CampaignBriefForm onBriefSaved={setSavedBrief} />
-
-      {savedBrief && (
-        <div className="rounded-[6px] border border-deep-blue bg-surface">
-          <button
-            type="button"
-            onClick={() => setShowAnalysis((prev) => !prev)}
-            aria-expanded={showAnalysis}
-            className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium text-text-primary hover:bg-surface-elevated/50 cursor-pointer"
-          >
-            <span>
-              Business Analysis ({savedBrief.business_name}) —{' '}
-              <span className="text-xs font-normal text-text-secondary">
-                {savedBrief.analysis ? 'Ready' : 'Pending'}
-              </span>
-            </span>
-            <ChevronDown
-              className={`h-4 w-4 text-text-secondary transition-transform ${showAnalysis ? 'rotate-180' : ''}`}
-              aria-hidden="true"
-            />
-          </button>
-          {showAnalysis && (
-            <div className="border-t border-deep-blue p-4">
-              <BusinessAnalysisDashboard
-                brief={savedBrief}
-                isRetrying={isRetryingAnalysis}
-                onRetryAnalysis={(id) => void handleRetryAnalysis(id)}
-              />
-            </div>
-          )}
-        </div>
-      )}
+      <CampaignBriefForm
+        key={editingCampaignId ?? 'new-campaign-brief'}
+        campaignId={editingCampaignId}
+        onBriefSubmitted={(brief) => {
+          setActiveCampaignId(brief.campaign_id);
+          void navigate(`/business-analysis?campaignId=${encodeURIComponent(brief.campaign_id)}`, {
+            state: { autoRunAnalysis: true },
+          });
+        }}
+        onBriefReset={() => {
+          clearActiveCampaignId();
+          if (editingCampaignId) {
+            void navigate('/new-campaign', { replace: true });
+          }
+        }}
+      />
     </div>
   );
 }

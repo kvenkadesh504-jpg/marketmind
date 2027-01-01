@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.agents.analytics_optimizer_agent import evaluate_brief_analytics_readiness
 from app.api.deps import get_app_settings
@@ -13,6 +13,7 @@ from app.config.settings import Settings
 from app.database.db import (
     get_campaign_brief,
     get_latest_campaign_brief,
+    list_campaign_briefs,
     save_campaign_brief,
     update_campaign_brief,
 )
@@ -28,6 +29,16 @@ def _run_analysis_safely(brief_payload: dict[str, Any]) -> tuple[dict[str, Any] 
         return report.model_dump(), report.analysis_source, None
     except Exception as exc:
         return None, None, f"Business analysis failed: {exc.__class__.__name__}: {str(exc)[:240]}"
+
+
+@router.get("", response_model=list[CampaignBriefResponse])
+def list_saved_campaign_briefs(
+    limit: int = Query(default=25, ge=1, le=100),
+    settings: Settings = Depends(get_app_settings),
+) -> list[CampaignBriefResponse]:
+    """List persisted Campaign Briefs ordered newest first."""
+    records = list_campaign_briefs(limit=limit, db_path=settings.database_path)
+    return [CampaignBriefResponse(**record) for record in records]
 
 
 @router.post("", response_model=CampaignBriefResponse, status_code=status.HTTP_201_CREATED)

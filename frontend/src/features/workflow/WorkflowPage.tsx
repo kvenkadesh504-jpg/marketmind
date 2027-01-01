@@ -49,6 +49,14 @@ interface WorkflowNodeDef {
 
 const PIPELINE_NODES: readonly WorkflowNodeDef[] = [
   {
+    id: 'business_analysis',
+    stageName: 'Business Analysis',
+    label: '0. Business Analysis',
+    kind: 'AI Agent',
+    description: '8-section business, audience, problem, budget & initial strategy analysis.',
+    getOutput: (r) => r.business_analysis ?? {},
+  },
+  {
     id: 'research',
     stageName: 'Market Research Agent',
     label: '1. Market Research',
@@ -183,6 +191,10 @@ function resolveNodeStatus(
 
   if (latest?.status === 'FAILED') {
     return 'Failed';
+  }
+
+  if (node.id === 'business_analysis') {
+    return run.business_analysis ? 'Completed' : 'Pending';
   }
 
   if (node.id === 'brand_guard') {

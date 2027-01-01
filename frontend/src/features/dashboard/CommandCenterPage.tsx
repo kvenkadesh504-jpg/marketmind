@@ -13,9 +13,9 @@ import {
   CardTitle,
   Skeleton,
 } from '@/components/ui';
-import { formatApprovalStatus, formatInrCurrency } from '@/lib';
+import { formatApprovalStatus, formatInrCurrency, getActiveCampaignId } from '@/lib';
 import { marketmindApi } from '@/services/api';
-import type { WorkflowRunDetailResponse } from '@/types';
+import type { CampaignBriefResponse } from '@/types';
 
 const DashboardCharts = lazy(() =>
   import('./components/DashboardCharts').then((m) => ({
@@ -42,36 +42,32 @@ function approvalBadgeVariant(status: string): 'emerald' | 'warning' | 'danger' 
 
 export function CommandCenterPage() {
   const { activeRun, runs, isBootstrapping, apiError, loadRun } = useWorkflow();
-  const [fallbackSimRun, setFallbackSimRun] = useState<WorkflowRunDetailResponse | null>(null);
+  const [activeBrief, setActiveBrief] = useState<CampaignBriefResponse | null>(null);
 
-  const activeHasSim = (activeRun?.execution_output?.simulated_rows?.length ?? 0) > 0;
-  const latestApprovedSummary = runs.find(
-    (r) => r.approval_status === 'APPROVED' && r.workflow_status === 'COMPLETED',
-  );
+  const activeCampaignId = activeRun?.campaign_id ?? getActiveCampaignId();
 
   useEffect(() => {
-    if (
-      activeHasSim ||
-      !latestApprovedSummary ||
-      activeRun?.run_id === latestApprovedSummary.run_id
-    ) {
+    if (!activeCampaignId) {
       return;
     }
     const controller = new AbortController();
     void marketmindApi
-      .getWorkflowRun(latestApprovedSummary.run_id, controller.signal)
+      .getCampaignBrief(activeCampaignId, controller.signal)
       .then((res) => {
         if (!controller.signal.aborted) {
-          setFallbackSimRun(res);
+          setActiveBrief(res);
         }
       })
       .catch(() => {
-        // Ignore optional fallback fetch failure
+        // Non-blocking: activeRun still renders if present.
       });
     return () => controller.abort();
-  }, [activeHasSim, activeRun?.run_id, latestApprovedSummary]);
+  }, [activeCampaignId]);
 
-  const metricsRun = activeHasSim ? activeRun : (fallbackSimRun ?? activeRun);
+  const scopedBrief =
+    activeCampaignId && activeBrief?.campaign_id === activeCampaignId ? activeBrief : null;
+  const metricsRun = activeRun;
+  const activeHasSim = (metricsRun?.execution_output?.simulated_rows?.length ?? 0) > 0;
 
   const totalCampaigns = runs.length;
   const pendingApprovalRuns = runs.filter(
@@ -88,9 +84,12 @@ export function CommandCenterPage() {
   const conversionsKpi = kpis.find((k) => k.kpi_name === 'Registrations');
   const cplKpi = kpis.find((k) => k.kpi_name.includes('CPL') || k.kpi_name.includes('Cost'));
 
-  const conversionsDisplay = conversionsKpi ? conversionsKpi.value_display : '—';
-  const cplDisplay = cplKpi ? cplKpi.value_display : '—';
-  const spendDisplay = simRows.length > 0 ? formatInrCurrency(simulatedSpend) : '—';
+  const conversionsDisplay = activeHasSim && conversionsKpi ? conversionsKpi.value_display : '—';
+  const cplDisplay = activeHasSim && cplKpi ? cplKpi.value_display : '—';
+  const spendDisplay = activeHasSim ? formatInrCurrency(simulatedSpend) : '—';
+
+  const activeBusinessLabel =
+    metricsRun?.business_name ?? scopedBrief?.business_name ?? 'No active campaign selected';
 
   const recentRuns = runs.slice(0, 5);
   const abResult = metricsRun?.analytics_output?.ab_test_result;
@@ -128,7 +127,7 @@ export function CommandCenterPage() {
           <Skeleton className="h-28" />
           <Skeleton className="h-28" />
         </div>
-      ) : totalCampaigns === 0 && !activeRun ? (
+      ) : totalCampaigns === 0 && !activeRun && !scopedBrief ? (
         <Card className="border-t-4 border-t-cobalt">
           <CardHeader>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -152,48 +151,54 @@ export function CommandCenterPage() {
           {/* Top KPI Row: 5 required metrics */}
           <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <div className="rounded-[6px] border border-deep-blue border-t-[3px] border-t-cobalt bg-surface p-5 shadow-xs">
-              <span className="text-xs font-medium text-text-secondary">Total Campaigns</span>
+              <span className="text-xs font-medium text-text-secondary">
+                Total Campaigns (All Saved)
+              </span>
               <p className="mt-2 font-mono text-3xl font-semibold text-text-primary tabular-nums">
                 {totalCampaigns.toLocaleString('en-IN')}
               </p>
-              <p className="mt-1.5 text-xs text-text-muted">Saved in SQLite</p>
+              <p className="mt-1.5 text-xs text-text-muted">Aggregate count in SQLite</p>
             </div>
 
             <div className="rounded-[6px] border border-deep-blue border-t-[3px] border-t-amber bg-surface p-5 shadow-xs">
-              <span className="text-xs font-medium text-text-secondary">Pending Approvals</span>
+              <span className="text-xs font-medium text-text-secondary">
+                Pending Approvals (All)
+              </span>
               <p className="mt-2 font-mono text-3xl font-semibold text-amber tabular-nums">
                 {pendingApprovalCount.toLocaleString('en-IN')}
               </p>
-              <p className="mt-1.5 text-xs text-text-muted">Awaiting human decision</p>
+              <p className="mt-1.5 text-xs text-text-muted">Aggregate awaiting decision</p>
             </div>
 
             <div className="rounded-[6px] border border-deep-blue border-t-[3px] border-t-lilac bg-surface p-5 shadow-xs">
-              <span className="text-xs font-medium text-text-secondary">Spend (Simulated)</span>
+              <span className="text-xs font-medium text-text-secondary">
+                Active Spend (Simulated)
+              </span>
               <p className="mt-2 font-mono text-3xl font-semibold text-text-primary tabular-nums">
                 {spendDisplay}
               </p>
-              <p className="mt-1.5 text-xs text-text-muted">
-                {metricsRun ? metricsRun.business_name : 'No active campaign'}
-              </p>
+              <p className="mt-1.5 text-xs text-text-muted">{activeBusinessLabel}</p>
             </div>
 
             <div className="rounded-[6px] border border-deep-blue border-t-[3px] border-t-emerald bg-surface p-5 shadow-xs">
-              <span className="text-xs font-medium text-text-secondary">Conversions</span>
+              <span className="text-xs font-medium text-text-secondary">Active Conversions</span>
               <p className="mt-2 font-mono text-3xl font-semibold text-emerald tabular-nums">
                 {conversionsDisplay}
               </p>
               <p className="mt-1.5 text-xs text-text-muted">
-                {conversionsKpi ? 'Simulated forecast' : 'Awaiting simulation'}
+                {activeHasSim && conversionsKpi ? 'Simulated forecast' : 'No simulation data yet'}
               </p>
             </div>
 
             <div className="rounded-[6px] border border-deep-blue border-t-[3px] border-t-cobalt bg-surface p-5 shadow-xs">
-              <span className="text-xs font-medium text-text-secondary">Average CPL</span>
+              <span className="text-xs font-medium text-text-secondary">Active Average CPL</span>
               <p className="mt-2 font-mono text-3xl font-semibold text-cobalt tabular-nums">
                 {cplDisplay}
               </p>
               <p className="mt-1.5 text-xs text-text-muted">
-                {cplKpi ? `Target: ${cplKpi.target_display}` : 'Awaiting simulation'}
+                {activeHasSim && cplKpi
+                  ? `Target: ${cplKpi.target_display}`
+                  : 'No simulation data yet'}
               </p>
             </div>
           </section>

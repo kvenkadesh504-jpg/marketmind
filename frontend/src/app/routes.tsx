@@ -12,6 +12,11 @@ const WorkspacePage = lazy(() =>
     default: m.WorkspacePage,
   })),
 );
+const BusinessAnalysisPage = lazy(() =>
+  import('@/features/workspace/BusinessAnalysisPage').then((m) => ({
+    default: m.BusinessAnalysisPage,
+  })),
+);
 const WorkflowPage = lazy(() =>
   import('@/features/workflow/WorkflowPage').then((m) => ({
     default: m.WorkflowPage,
@@ -73,6 +78,7 @@ export function AppRoutes() {
         <Route path="/" element={<CommandCenterPage />} />
         <Route path="/new-campaign" element={<WorkspacePage />} />
         <Route path="/workspace" element={<WorkspacePage />} />
+        <Route path="/business-analysis" element={<BusinessAnalysisPage />} />
         <Route path="/workflow" element={<WorkflowPage />} />
         <Route path="/agents" element={<AgentsWorkbenchPage />} />
         <Route path="/campaigns" element={<CampaignsPage />} />

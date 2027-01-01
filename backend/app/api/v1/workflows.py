@@ -16,7 +16,12 @@ from app.agents.analytics_optimizer_agent import (
 )
 from app.api.deps import get_app_settings
 from app.config.settings import Settings
-from app.database.db import get_workflow_run, list_workflow_runs, save_workflow_run
+from app.database.db import (
+    get_campaign_brief,
+    get_workflow_run,
+    list_workflow_runs,
+    save_workflow_run,
+)
 from app.models.schemas import (
     ActualPerformanceEntry,
     ApprovalActionRequest,
@@ -63,6 +68,8 @@ def _state_to_detail_response(run_id: str, state: dict[str, Any]) -> WorkflowRun
         final_report=dict(state.get("final_report") or {}),
         actual_rows=list(state.get("actual_rows") or []),
         parent_run_id=state.get("parent_run_id"),
+        campaign_id=state.get("campaign_id"),
+        business_analysis=state.get("business_analysis"),
         errors=list(state.get("errors") or []),
     )
 
@@ -73,8 +80,16 @@ def start_workflow(
     settings: Settings = Depends(get_app_settings),
 ) -> WorkflowRunDetailResponse:
     """Start the six-agent LangGraph workflow and persist results to SQLite."""
+    resolved_payload = payload
+    if payload.campaign_id and payload.business_analysis is None:
+        saved_brief = get_campaign_brief(payload.campaign_id, db_path=settings.database_path)
+        if saved_brief and saved_brief.get("analysis"):
+            resolved_payload = payload.model_copy(
+                update={"business_analysis": saved_brief["analysis"]}
+            )
+
     run_id, final_state = run_marketing_workflow(
-        payload,
+        resolved_payload,
         persist=True,
         db_path=settings.database_path,
     )

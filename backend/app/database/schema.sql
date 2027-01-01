@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS campaign_briefs (
     business_name TEXT NOT NULL,
     industry TEXT NOT NULL,
     location TEXT NOT NULL,
+    location_metadata_json TEXT,
     product_or_offer TEXT NOT NULL,
     target_audience TEXT NOT NULL,
     campaign_goal TEXT NOT NULL,

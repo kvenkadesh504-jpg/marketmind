@@ -26,6 +26,8 @@ class MarketingWorkflowState(TypedDict, total=False):
     custom_brand_notes: str
     prior_feedback: str
     parent_run_id: str | None
+    campaign_id: str | None
+    business_analysis: dict[str, Any] | None
 
     # Six-agent & validation checkpoint outputs
     research_output: dict[str, Any]

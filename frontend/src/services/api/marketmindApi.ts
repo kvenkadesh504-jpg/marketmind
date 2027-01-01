@@ -9,6 +9,8 @@ import type {
   CampaignBriefCreatePayload,
   CampaignBriefResponse,
   HealthResponse,
+  IndustryAutocompleteResponse,
+  LocationAutocompleteResponse,
   ReachOptimizationInputPayload,
   ReachOptimizationResponse,
   WorkflowAnalyticsResponse,
@@ -120,8 +122,40 @@ export const marketmindApi = {
     });
   },
 
+  autocompleteIndustries(
+    query: string,
+    limit = 8,
+    signal?: AbortSignal,
+  ): Promise<IndustryAutocompleteResponse> {
+    return apiRequest<IndustryAutocompleteResponse>(
+      `/industries/autocomplete?query=${encodeURIComponent(query)}&limit=${limit}`,
+      { signal, timeoutMs: 8000 },
+    );
+  },
+
+  autocompleteLocations(
+    query: string,
+    limit = 6,
+    signal?: AbortSignal,
+  ): Promise<LocationAutocompleteResponse> {
+    return apiRequest<LocationAutocompleteResponse>(
+      `/locations/autocomplete?query=${encodeURIComponent(query)}&limit=${limit}`,
+      { signal, timeoutMs: 10000 },
+    );
+  },
+
+  listCampaignBriefs(limit = 25, signal?: AbortSignal): Promise<CampaignBriefResponse[]> {
+    return apiRequest<CampaignBriefResponse[]>(`/campaign-brief?limit=${limit}`, { signal });
+  },
+
   getLatestCampaignBrief(signal?: AbortSignal): Promise<CampaignBriefResponse | null> {
     return apiRequest<CampaignBriefResponse | null>('/campaign-brief/latest', { signal });
+  },
+
+  getCampaignBrief(campaignId: string, signal?: AbortSignal): Promise<CampaignBriefResponse> {
+    return apiRequest<CampaignBriefResponse>(`/campaign-brief/${encodeURIComponent(campaignId)}`, {
+      signal,
+    });
   },
 
   createCampaignBrief(payload: CampaignBriefCreatePayload): Promise<CampaignBriefResponse> {

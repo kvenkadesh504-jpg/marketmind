@@ -12,7 +12,9 @@ export {
   type CardVariant,
 } from './Card';
 export { DataTable, type DataTableColumn, type DataTableProps } from './DataTable';
+export { IndustryAutocomplete, type IndustryAutocompleteProps } from './IndustryAutocomplete';
 export { Input, type InputProps } from './Input';
+export { LocationAutocomplete, type LocationAutocompleteProps } from './LocationAutocomplete';
 export { Modal, type ModalProps } from './Modal';
 export { Select, type SelectOption, type SelectProps } from './Select';
 export { Skeleton, type SkeletonProps, type SkeletonVariant } from './Skeleton';

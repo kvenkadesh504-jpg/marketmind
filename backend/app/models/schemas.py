@@ -39,6 +39,8 @@ class BusinessGoalInput(BaseModel):
     custom_brand_notes: str = ""
     prior_feedback: str = ""
     parent_run_id: str | None = None
+    campaign_id: str | None = None
+    business_analysis: dict[str, Any] | None = None
     human_approval_decision: ApprovalDecision = "PENDING"
 
 
@@ -306,6 +308,8 @@ class BusinessGoalTemplate(BaseModel):
     custom_brand_notes: str = ""
     prior_feedback: str = ""
     parent_run_id: str | None = None
+    campaign_id: str | None = None
+    business_analysis: dict[str, Any] | None = None
     human_approval_decision: ApprovalDecision = "PENDING"
 
 
@@ -334,6 +338,7 @@ class WorkflowRunSummary(BaseModel):
     approval_status: ApprovalDecision
     workflow_status: str
     data_status: Literal["SIMULATED", "REAL"]
+    campaign_id: str | None = None
 
 
 class WorkflowRunListResponse(BaseModel):
@@ -366,6 +371,8 @@ class WorkflowRunDetailResponse(BaseModel):
     final_report: dict[str, object]
     actual_rows: list[dict[str, object]] = Field(default_factory=list)
     parent_run_id: str | None = None
+    campaign_id: str | None = None
+    business_analysis: dict[str, object] | None = None
     errors: list[str]
 
 
@@ -492,6 +499,7 @@ class CampaignBriefCreateRequest(BaseModel):
     business_name: str = Field(min_length=1, max_length=200)
     industry: str = Field(min_length=1, max_length=160)
     location: str = Field(min_length=1, max_length=200)
+    location_metadata: dict[str, Any] | None = None
     product_or_offer: str = Field(min_length=1, max_length=300)
     target_audience: str = Field(min_length=1, max_length=300)
     campaign_goal: str = Field(min_length=1, max_length=300)
@@ -609,6 +617,7 @@ class CampaignBriefResponse(BaseModel):
     business_name: str
     industry: str
     location: str
+    location_metadata: dict[str, Any] | None = None
     product_or_offer: str
     target_audience: str
     campaign_goal: str
@@ -624,3 +633,33 @@ class CampaignBriefResponse(BaseModel):
     analysis: BusinessAnalysisReport | None = None
     analysis_source: Literal["llm", "rule_based_fallback"] | None = None
     analysis_error: str | None = None
+
+
+class LocationSuggestion(BaseModel):
+    place_id: str
+    display_name: str
+    name: str
+    city: str | None = None
+    state: str | None = None
+    country: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    source: Literal["google_places", "nominatim"]
+
+
+class LocationAutocompleteResponse(BaseModel):
+    query: str
+    provider: Literal["google_places", "nominatim"]
+    suggestions: list[LocationSuggestion]
+
+
+class IndustrySuggestion(BaseModel):
+    id: str
+    name: str
+    category: str
+    keywords: list[str] = Field(default_factory=list)
+
+
+class IndustryAutocompleteResponse(BaseModel):
+    query: str
+    suggestions: list[IndustrySuggestion]

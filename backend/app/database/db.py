@@ -31,6 +31,12 @@ def init_db(db_path: Path | None = None) -> Path:
     schema_sql = SCHEMA_PATH.read_text(encoding="utf-8")
     with get_connection(target_path) as conn:
         conn.executescript(schema_sql)
+        cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(campaign_briefs)").fetchall()
+        }
+        if "location_metadata_json" not in cols:
+            conn.execute("ALTER TABLE campaign_briefs ADD COLUMN location_metadata_json TEXT")
     return target_path
 
 
@@ -184,14 +190,29 @@ def list_workflow_runs(limit: int = 20, db_path: Path | None = None) -> list[dic
         rows = conn.execute(
             """
             SELECT run_id, created_at, business_name, campaign_goal, total_budget,
-                   campaign_duration_days, approval_status, workflow_status, data_status
+                   campaign_duration_days, approval_status, workflow_status, data_status,
+                   state_json
             FROM workflow_runs
             ORDER BY created_at DESC
             LIMIT ?
             """,
             (limit,),
         ).fetchall()
-    return [dict(row) for row in rows]
+    summaries: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        raw_state = item.pop("state_json", None)
+        campaign_id: str | None = None
+        if raw_state:
+            try:
+                parsed = json.loads(raw_state)
+                if isinstance(parsed, dict) and parsed.get("campaign_id"):
+                    campaign_id = str(parsed["campaign_id"])
+            except Exception:  # noqa: BLE001
+                campaign_id = None
+        item["campaign_id"] = campaign_id
+        summaries.append(item)
+    return summaries
 
 
 def get_workflow_run(run_id: str, db_path: Path | None = None) -> dict[str, Any] | None:
@@ -236,6 +257,8 @@ def _row_to_campaign_brief(row: sqlite3.Row) -> dict[str, Any]:
     record = dict(row)
     record["approved_claims"] = json.loads(record.pop("approved_claims_json", "[]"))
     record["prohibited_claims"] = json.loads(record.pop("prohibited_claims_json", "[]"))
+    raw_meta = record.pop("location_metadata_json", None)
+    record["location_metadata"] = json.loads(raw_meta) if raw_meta else None
     raw_analysis = record.pop("analysis_json", None)
     record["analysis"] = json.loads(raw_analysis) if raw_analysis else None
     return record
@@ -258,13 +281,13 @@ def save_campaign_brief(
             """
             INSERT INTO campaign_briefs (
                 campaign_id, created_at, updated_at,
-                business_name, industry, location, product_or_offer,
+                business_name, industry, location, location_metadata_json, product_or_offer,
                 target_audience, campaign_goal, total_budget,
                 campaign_duration_days, target_conversions,
                 brand_tone, primary_conversion, secondary_conversion,
                 approved_claims_json, prohibited_claims_json, custom_brand_notes,
                 analysis_json, analysis_source, analysis_error
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 campaign_id,
@@ -273,6 +296,9 @@ def save_campaign_brief(
                 str(payload["business_name"]),
                 str(payload["industry"]),
                 str(payload["location"]),
+                json.dumps(payload["location_metadata"])
+                if payload.get("location_metadata") is not None
+                else None,
                 str(payload["product_or_offer"]),
                 str(payload["target_audience"]),
                 str(payload["campaign_goal"]),
@@ -335,6 +361,7 @@ def update_campaign_brief(
                 business_name = ?,
                 industry = ?,
                 location = ?,
+                location_metadata_json = ?,
                 product_or_offer = ?,
                 target_audience = ?,
                 campaign_goal = ?,
@@ -357,6 +384,9 @@ def update_campaign_brief(
                 str(payload["business_name"]),
                 str(payload["industry"]),
                 str(payload["location"]),
+                json.dumps(payload["location_metadata"])
+                if payload.get("location_metadata") is not None
+                else None,
                 str(payload["product_or_offer"]),
                 str(payload["target_audience"]),
                 str(payload["campaign_goal"]),
@@ -382,6 +412,24 @@ def update_campaign_brief(
     return _row_to_campaign_brief(row) if row is not None else None
 
 
+def list_campaign_briefs(
+    limit: int = 25,
+    db_path: Path | None = None,
+) -> list[dict[str, Any]]:
+    """List persisted Campaign Briefs ordered newest first."""
+    target_path = init_db(db_path)
+    with get_connection(target_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM campaign_briefs
+            ORDER BY updated_at DESC, created_at DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [_row_to_campaign_brief(row) for row in rows]
+
+
 def get_campaign_brief(campaign_id: str, db_path: Path | None = None) -> dict[str, Any] | None:
     """Retrieve a single persisted Campaign Brief by campaign_id."""
     target_path = init_db(db_path)
@@ -391,6 +439,24 @@ def get_campaign_brief(campaign_id: str, db_path: Path | None = None) -> dict[st
             (campaign_id,),
         ).fetchone()
     return _row_to_campaign_brief(row) if row is not None else None
+
+
+def list_campaign_briefs(
+    limit: int = 25,
+    db_path: Path | None = None,
+) -> list[dict[str, Any]]:
+    """List persisted Campaign Briefs ordered newest first."""
+    target_path = init_db(db_path)
+    with get_connection(target_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM campaign_briefs
+            ORDER BY updated_at DESC, created_at DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [_row_to_campaign_brief(row) for row in rows]
 
 
 def get_latest_campaign_brief(db_path: Path | None = None) -> dict[str, Any] | None:
@@ -405,3 +471,21 @@ def get_latest_campaign_brief(db_path: Path | None = None) -> dict[str, Any] | N
             """
         ).fetchone()
     return _row_to_campaign_brief(row) if row is not None else None
+
+
+def list_campaign_briefs(
+    limit: int = 25,
+    db_path: Path | None = None,
+) -> list[dict[str, Any]]:
+    """List persisted Campaign Briefs ordered newest first."""
+    target_path = init_db(db_path)
+    with get_connection(target_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM campaign_briefs
+            ORDER BY updated_at DESC, created_at DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [_row_to_campaign_brief(row) for row in rows]

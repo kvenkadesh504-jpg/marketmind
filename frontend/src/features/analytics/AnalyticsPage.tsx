@@ -17,7 +17,12 @@ import {
   Skeleton,
   type DataTableColumn,
 } from '@/components/ui';
-import { formatApprovalStatus, formatInrCurrency, formatWorkflowStatus } from '@/lib';
+import {
+  formatApprovalStatus,
+  formatInrCurrency,
+  formatWorkflowStatus,
+  getActiveCampaignId,
+} from '@/lib';
 import { marketmindApi } from '@/services/api';
 import type {
   ApiKpiSummaryItem,
@@ -243,27 +248,31 @@ export function AnalyticsPage() {
     return () => controller.abort();
   }, [activeRun, dataStatus]);
 
+  const targetBriefCampaignId = activeRun?.campaign_id ?? getActiveCampaignId();
+
   useEffect(() => {
+    if (!targetBriefCampaignId) {
+      return;
+    }
     const controller = new AbortController();
-    async function loadBriefEvaluation() {
+    async function loadBriefEvaluation(campaignId: string) {
       try {
-        const latest = await marketmindApi.getLatestCampaignBrief(controller.signal);
-        if (latest && !controller.signal.aborted) {
-          const evalRes = await marketmindApi.getBriefAnalyticsEvaluation(
-            latest.campaign_id,
-            controller.signal,
-          );
-          if (!controller.signal.aborted) {
-            setBriefEvaluation(evalRes);
-          }
+        const evalRes = await marketmindApi.getBriefAnalyticsEvaluation(
+          campaignId,
+          controller.signal,
+        );
+        if (!controller.signal.aborted) {
+          setBriefEvaluation(evalRes);
         }
       } catch {
-        // Optional brief evaluation; ignore if none saved
+        if (!controller.signal.aborted) {
+          setBriefEvaluation(null);
+        }
       }
     }
-    void loadBriefEvaluation();
+    void loadBriefEvaluation(targetBriefCampaignId);
     return () => controller.abort();
-  }, []);
+  }, [targetBriefCampaignId]);
 
   const displayedAnalytics = activeRun && analytics?.run_id === activeRun.run_id ? analytics : null;
 

@@ -54,6 +54,7 @@ class Settings:
     rag_min_score: float = 0.15
     has_gemini_key: bool = False
     has_groq_key: bool = False
+    has_google_places_key: bool = False
 
 
 def _parse_cors_origins(raw_origins: str | None) -> tuple[str, ...]:
@@ -160,4 +161,5 @@ def get_settings() -> Settings:
         rag_min_score=_parse_positive_float(os.getenv("RAG_MIN_SCORE"), 0.15),
         has_gemini_key=_is_configured_api_key(os.getenv("GEMINI_API_KEY")),
         has_groq_key=_is_configured_api_key(os.getenv("GROQ_API_KEY")),
+        has_google_places_key=_is_configured_api_key(os.getenv("GOOGLE_PLACES_API_KEY")),
     )

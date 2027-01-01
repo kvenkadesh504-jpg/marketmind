@@ -19,12 +19,13 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  IndustryAutocomplete,
   Input,
+  LocationAutocomplete,
 } from '@/components/ui';
-import { formatBrandGuardStatus, formatWorkflowStatus } from '@/lib';
 import { marketmindApi } from '@/services/api';
 import { MAX_CAMPAIGN_BUDGET, MIN_CAMPAIGN_BUDGET } from '@/types/api';
-import type { BusinessGoalInputPayload, CampaignBriefResponse } from '@/types';
+import type { BusinessGoalInputPayload, CampaignBriefResponse, LocationSuggestion } from '@/types';
 
 const DEFAULT_PROHIBITED_CLAIMS = [
   'Guaranteed jobs, placements, income, or outcomes',
@@ -66,14 +67,25 @@ function parseListInput(raw: string): string[] {
 }
 
 interface CampaignBriefFormProps {
+  campaignId?: string | null;
   onBriefSaved?: (brief: CampaignBriefResponse) => void;
+  onBriefSubmitted?: (brief: CampaignBriefResponse) => void;
+  onBriefReset?: () => void;
 }
 
-export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
+export function CampaignBriefForm({
+  campaignId,
+  onBriefSaved,
+  onBriefSubmitted,
+  onBriefReset,
+}: CampaignBriefFormProps) {
   const { notify } = useToast();
-  const { isRunningWorkflow, startWorkflow } = useWorkflow();
+  const { isRunningWorkflow } = useWorkflow();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [formState, setFormState] = useState<BusinessGoalInputPayload>(BLANK_INPUT);
+  const [locationMetadata, setLocationMetadata] = useState<LocationSuggestion | null>(null);
+  const [isLocationSelected, setIsLocationSelected] = useState(false);
+  const [locationError, setLocationError] = useState<string | undefined>(undefined);
   const [approvedText, setApprovedText] = useState('');
   const [prohibitedText, setProhibitedText] = useState(DEFAULT_PROHIBITED_CLAIMS.join('\n'));
   const [customNotes, setCustomNotes] = useState('');
@@ -82,7 +94,7 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
   const [savedCampaignId, setSavedCampaignId] = useState<string | null>(null);
   const [persistenceStatus, setPersistenceStatus] = useState<
     'idle' | 'loading' | 'saving' | 'saved' | 'error'
-  >('loading');
+  >(campaignId ? 'loading' : 'idle');
   const [persistenceMessage, setPersistenceMessage] = useState<string | null>(null);
   const [lastCreated, setLastCreated] = useState<{
     businessName: string;
@@ -91,63 +103,70 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
   } | null>(null);
 
   useEffect(() => {
+    if (!campaignId) {
+      return;
+    }
+
     const controller = new AbortController();
-    async function loadLatestBrief() {
-      setPersistenceStatus('loading');
+    async function loadSpecificBrief(targetId: string) {
       try {
-        const latest = await marketmindApi.getLatestCampaignBrief(controller.signal);
-        if (latest && !controller.signal.aborted) {
-          setSavedCampaignId(latest.campaign_id);
+        const existing = await marketmindApi.getCampaignBrief(targetId, controller.signal);
+        if (existing && !controller.signal.aborted) {
+          setSavedCampaignId(existing.campaign_id);
           setFormState({
-            business_name: latest.business_name,
-            industry: latest.industry,
-            product_or_offer: latest.product_or_offer,
-            location: latest.location,
-            target_audience: latest.target_audience,
-            campaign_goal: latest.campaign_goal,
-            campaign_duration_days: latest.campaign_duration_days,
-            total_budget: latest.total_budget,
-            target_registrations: latest.target_conversions,
-            primary_conversion: latest.primary_conversion,
-            secondary_conversion: latest.secondary_conversion,
-            brand_tone: latest.brand_tone,
-            approved_claims: latest.approved_claims,
-            prohibited_claims: latest.prohibited_claims,
-            custom_brand_notes: latest.custom_brand_notes,
+            business_name: existing.business_name,
+            industry: existing.industry,
+            product_or_offer: existing.product_or_offer,
+            location: existing.location,
+            target_audience: existing.target_audience,
+            campaign_goal: existing.campaign_goal,
+            campaign_duration_days: existing.campaign_duration_days,
+            total_budget: existing.total_budget,
+            target_registrations: existing.target_conversions,
+            primary_conversion: existing.primary_conversion,
+            secondary_conversion: existing.secondary_conversion,
+            brand_tone: existing.brand_tone,
+            approved_claims: existing.approved_claims,
+            prohibited_claims: existing.prohibited_claims,
+            custom_brand_notes: existing.custom_brand_notes,
             human_approval_decision: 'PENDING',
           });
-          setApprovedText(latest.approved_claims.join('\n'));
+          setApprovedText(existing.approved_claims.join('\n'));
           setProhibitedText(
-            latest.prohibited_claims.length > 0
-              ? latest.prohibited_claims.join('\n')
+            existing.prohibited_claims.length > 0
+              ? existing.prohibited_claims.join('\n')
               : DEFAULT_PROHIBITED_CLAIMS.join('\n'),
           );
-          setCustomNotes(latest.custom_brand_notes);
+          setCustomNotes(existing.custom_brand_notes);
+          setLocationMetadata(existing.location_metadata ?? null);
+          setIsLocationSelected(Boolean(existing.location.trim()));
+          setLocationError(undefined);
           setPersistenceStatus('saved');
-          setPersistenceMessage(`Loaded (${latest.business_name})`);
-          onBriefSaved?.(latest);
-        } else if (!controller.signal.aborted) {
-          setPersistenceStatus('idle');
+          setPersistenceMessage(`Loaded (${existing.business_name})`);
+          onBriefSaved?.(existing);
         }
       } catch (err) {
         if (!controller.signal.aborted) {
           setPersistenceStatus('error');
           setPersistenceMessage(
-            err instanceof Error ? err.message : 'Unable to load saved Campaign Brief.',
+            err instanceof Error ? err.message : 'Unable to load requested Campaign Brief.',
           );
         }
       }
     }
-    void loadLatestBrief();
+    void loadSpecificBrief(campaignId);
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [campaignId]);
 
   const updateField = <K extends keyof BusinessGoalInputPayload>(
     key: K,
     value: BusinessGoalInputPayload[K],
   ) => {
     setValidationError(null);
+    if (key === 'location') {
+      setLocationError(undefined);
+    }
     setFormState((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -155,6 +174,9 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
     setSavedCampaignId(null);
     setStep(1);
     setFormState(BLANK_INPUT);
+    setLocationMetadata(null);
+    setIsLocationSelected(false);
+    setLocationError(undefined);
     setApprovedText('');
     setProhibitedText(DEFAULT_PROHIBITED_CLAIMS.join('\n'));
     setCustomNotes('');
@@ -162,10 +184,12 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
     setLastCreated(null);
     setPersistenceStatus('idle');
     setPersistenceMessage('New brief');
+    onBriefReset?.();
   };
 
   const validateStep = (targetStep: 1 | 2 | 3): boolean => {
     setValidationError(null);
+    setLocationError(undefined);
     if (targetStep === 1) {
       if (
         !formState.business_name.trim() ||
@@ -173,6 +197,12 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
         !formState.product_or_offer.trim()
       ) {
         setValidationError('Please enter Business name, Location, and Product or offer.');
+        return false;
+      }
+      if (!isLocationSelected) {
+        const msg = 'Please select a location from the dropdown suggestions.';
+        setLocationError(msg);
+        setValidationError(msg);
         return false;
       }
     }
@@ -216,6 +246,13 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
       return null;
     }
 
+    if (!isLocationSelected) {
+      const msg = 'Please select a location from the dropdown suggestions.';
+      setLocationError(msg);
+      setValidationError(msg);
+      return null;
+    }
+
     if (
       !Number.isFinite(cleaned.total_budget) ||
       cleaned.total_budget < MIN_CAMPAIGN_BUDGET ||
@@ -241,6 +278,7 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
         business_name: cleaned.business_name,
         industry: cleaned.industry,
         location: cleaned.location,
+        location_metadata: locationMetadata,
         product_or_offer: cleaned.product_or_offer,
         target_audience: cleaned.target_audience,
         campaign_goal: cleaned.campaign_goal,
@@ -291,33 +329,19 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (persistenceStatus === 'saving' || isRunningWorkflow) return;
     const cleaned = buildValidatedInput();
     if (!cleaned) return;
 
-    await persistBrief(cleaned, true);
+    const saved = await persistBrief(cleaned, false);
+    if (!saved) return;
 
-    const created = await startWorkflow(cleaned);
-    if (created) {
-      const statusLabel = formatWorkflowStatus(created.workflow_status);
-      const guardLabel = formatBrandGuardStatus(
-        created.brand_guard_output?.overall_status ?? 'PENDING',
-      );
-      setLastCreated({
-        businessName: created.business_name,
-        status: statusLabel,
-        guard: guardLabel,
-      });
-      notify({
-        title: `Campaign ready for review: ${created.business_name}`,
-        description: `Status: ${statusLabel} · Brand Guard: ${guardLabel}`,
-        variant:
-          created.workflow_status === 'COMPLETED'
-            ? 'success'
-            : created.workflow_status === 'FAILED'
-              ? 'error'
-              : 'warning',
-      });
-    }
+    onBriefSubmitted?.(saved);
+    notify({
+      title: `Campaign Brief saved: ${saved.business_name}`,
+      description: 'Redirecting to Business Analysis...',
+      variant: 'success',
+    });
   };
 
   return (
@@ -430,18 +454,35 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
                 value={formState.business_name}
                 onChange={(e) => updateField('business_name', e.target.value)}
               />
-              <Input
+              <IndustryAutocomplete
                 label="Industry"
-                placeholder="e.g., Retail, SaaS, Education, Healthcare"
+                placeholder="Search or enter your industry (e.g., Tech, Healthcare, Fashion)..."
                 value={formState.industry}
-                onChange={(e) => updateField('industry', e.target.value)}
+                onChange={(nextValue) => updateField('industry', nextValue)}
               />
-              <Input
+              <LocationAutocomplete
                 label="Location / Market"
-                placeholder="e.g., Bengaluru, Karnataka"
+                placeholder="Search city, area, district, state, or country..."
                 required
                 value={formState.location}
-                onChange={(e) => updateField('location', e.target.value)}
+                isSelected={isLocationSelected}
+                error={locationError}
+                onQueryChange={(nextValue) => {
+                  setIsLocationSelected(false);
+                  setLocationMetadata(null);
+                  updateField('location', nextValue);
+                }}
+                onSelectSuggestion={(suggestion) => {
+                  setIsLocationSelected(true);
+                  setLocationMetadata(suggestion);
+                  setLocationError(undefined);
+                  updateField('location', suggestion.display_name);
+                }}
+                onClear={() => {
+                  setIsLocationSelected(false);
+                  setLocationMetadata(null);
+                  setLocationError(undefined);
+                }}
               />
               <Input
                 label="Product or offer"
@@ -645,7 +686,9 @@ export function CampaignBriefForm({ onBriefSaved }: CampaignBriefFormProps) {
                 isLoading={isRunningWorkflow || persistenceStatus === 'saving'}
                 leftIcon={<Play className="h-4 w-4" />}
               >
-                Generate Marketing Plan
+                {persistenceStatus === 'saving'
+                  ? 'Saving Campaign Brief...'
+                  : 'Save & Continue to Business Analysis'}
               </Button>
             )}
           </div>

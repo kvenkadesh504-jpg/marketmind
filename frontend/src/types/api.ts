@@ -46,6 +46,8 @@ export interface BusinessGoalInputPayload {
   custom_brand_notes?: string;
   prior_feedback?: string;
   parent_run_id?: string | null;
+  campaign_id?: string | null;
+  business_analysis?: BusinessAnalysisReport | null;
   human_approval_decision: ApprovalDecision;
 }
 
@@ -293,6 +295,7 @@ export interface WorkflowRunSummary {
   approval_status: ApprovalDecision;
   workflow_status: string;
   data_status: 'SIMULATED' | 'REAL';
+  campaign_id?: string | null;
 }
 
 export interface WorkflowRunListResponse {
@@ -324,6 +327,8 @@ export interface WorkflowRunDetailResponse {
   analytics_output: ApiAnalyticsOutput;
   feedback_to_strategy: string;
   final_report: Partial<ApiFinalMarketingReport>;
+  campaign_id?: string | null;
+  business_analysis?: BusinessAnalysisReport | null;
   errors: string[];
 }
 
@@ -426,10 +431,41 @@ export interface ReachOptimizationResponse {
 export const MIN_CAMPAIGN_BUDGET = 1000;
 export const MAX_CAMPAIGN_BUDGET = 10000000;
 
+export interface LocationSuggestion {
+  place_id: string;
+  display_name: string;
+  name: string;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  source: 'google_places' | 'nominatim';
+}
+
+export interface LocationAutocompleteResponse {
+  query: string;
+  provider: 'google_places' | 'nominatim';
+  suggestions: LocationSuggestion[];
+}
+
+export interface IndustrySuggestion {
+  id: string;
+  name: string;
+  category: string;
+  keywords: string[];
+}
+
+export interface IndustryAutocompleteResponse {
+  query: string;
+  suggestions: IndustrySuggestion[];
+}
+
 export interface CampaignBriefCreatePayload {
   business_name: string;
   industry: string;
   location: string;
+  location_metadata?: LocationSuggestion | null;
   product_or_offer: string;
   target_audience: string;
   campaign_goal: string;
@@ -535,6 +571,7 @@ export interface CampaignBriefResponse {
   business_name: string;
   industry: string;
   location: string;
+  location_metadata?: LocationSuggestion | null;
   product_or_offer: string;
   target_audience: string;
   campaign_goal: string;

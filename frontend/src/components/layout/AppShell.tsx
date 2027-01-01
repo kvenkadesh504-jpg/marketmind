@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   ChevronDown,
   FileText,
   Layers,
@@ -14,13 +15,21 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { THEME_OPTIONS, type ThemeMode } from '@/app/themeContextDef';
 import { useTheme } from '@/app/useTheme';
 import { useWorkflow } from '@/app/useWorkflow';
 import { Button } from '@/components/ui';
-import { cn, formatInrCurrency } from '@/lib';
+import {
+  ACTIVE_CAMPAIGN_BRIEF_STORAGE_KEY,
+  ACTIVE_CAMPAIGN_CHANGED_EVENT,
+  clearActiveCampaignId,
+  cn,
+  formatInrCurrency,
+  getActiveCampaignId,
+} from '@/lib';
+import { ApiError, marketmindApi } from '@/services/api';
 
 interface NavItem {
   to: string;
@@ -36,6 +45,11 @@ const PRIMARY_NAV_ITEMS: ReadonlyArray<NavItem> = [
     label: 'New Campaign',
     icon: PlusCircle,
     secondaryPaths: ['/workspace'],
+  },
+  {
+    to: '/business-analysis',
+    label: 'Business Analysis',
+    icon: BarChart3,
   },
   {
     to: '/campaigns',
@@ -75,24 +89,96 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined') return false;
     return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
   });
+  const [candidateCampaignId, setCandidateCampaignId] = useState<string | null>(() =>
+    getActiveCampaignId(),
+  );
+  const [verifiedCampaignId, setVerifiedCampaignId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleCampaignChange = (event: Event) => {
+      const custom = event as CustomEvent<{ campaignId?: string | null }>;
+      const nextId =
+        custom.detail && 'campaignId' in custom.detail
+          ? (custom.detail.campaignId ?? null)
+          : getActiveCampaignId();
+      setCandidateCampaignId(nextId);
+      if (!nextId) {
+        setVerifiedCampaignId(null);
+      }
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === ACTIVE_CAMPAIGN_BRIEF_STORAGE_KEY) {
+        const nextId = getActiveCampaignId();
+        setCandidateCampaignId(nextId);
+        if (!nextId) {
+          setVerifiedCampaignId(null);
+        }
+      }
+    };
+    window.addEventListener(ACTIVE_CAMPAIGN_CHANGED_EVENT, handleCampaignChange);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(ACTIVE_CAMPAIGN_CHANGED_EVENT, handleCampaignChange);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!candidateCampaignId) {
+      return;
+    }
+    const controller = new AbortController();
+    void marketmindApi
+      .getCampaignBrief(candidateCampaignId, controller.signal)
+      .then((brief) => {
+        if (controller.signal.aborted) return;
+        if (brief && brief.campaign_id === candidateCampaignId) {
+          setVerifiedCampaignId(brief.campaign_id);
+        } else {
+          clearActiveCampaignId();
+          setVerifiedCampaignId(null);
+        }
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted && err instanceof ApiError && err.status === 404) {
+          clearActiveCampaignId();
+          setVerifiedCampaignId(null);
+        }
+      });
+    return () => controller.abort();
+  }, [candidateCampaignId]);
+
+  const activeCampaignId =
+    candidateCampaignId && verifiedCampaignId === candidateCampaignId ? verifiedCampaignId : null;
+
+  const visibleNavItems = PRIMARY_NAV_ITEMS.filter(
+    (item) => item.to !== '/business-analysis' || Boolean(activeCampaignId),
+  ).map((item) =>
+    item.to === '/business-analysis' && activeCampaignId
+      ? { ...item, to: `/business-analysis?campaignId=${encodeURIComponent(activeCampaignId)}` }
+      : item,
+  );
 
   const activeMobileLabel =
     SECONDARY_ROUTE_LABELS.find((entry) => pathname.startsWith(entry.prefix))?.label ??
-    PRIMARY_NAV_ITEMS.find((item) =>
-      item.to === '/' ? pathname === '/' : pathname.startsWith(item.to),
-    )?.label ??
+    visibleNavItems.find((item) => {
+      const baseTo = item.to.split('?')[0] || item.to;
+      return baseTo === '/' ? pathname === '/' : pathname.startsWith(baseTo);
+    })?.label ??
     'Dashboard';
 
   const renderNavLink = (item: NavItem, isCompact: boolean) => {
     const Icon = item.icon;
+    const baseTo = item.to.split('?')[0] || item.to;
     const isSecondaryActive =
-      item.secondaryPaths?.some((prefix) => pathname.startsWith(prefix)) ?? false;
+      (item.secondaryPaths?.some((prefix) => pathname.startsWith(prefix)) ?? false) ||
+      (baseTo === '/business-analysis' && pathname.startsWith('/business-analysis'));
 
     return (
       <NavLink
-        key={item.to}
+        key={baseTo}
         to={item.to}
-        end={item.to === '/'}
+        end={baseTo === '/'}
         title={isCompact ? item.label : undefined}
         onClick={() => setMobileNavOpen(false)}
         className={({ isActive }) => {
@@ -173,7 +259,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav aria-label="Primary navigation" className="flex flex-col gap-1">
-          {PRIMARY_NAV_ITEMS.map((item) => renderNavLink(item, isCompact))}
+          {visibleNavItems.map((item) => renderNavLink(item, isCompact))}
         </nav>
       </div>
 
